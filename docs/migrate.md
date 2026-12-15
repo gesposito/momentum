@@ -52,9 +52,13 @@ When every use converts, `apply` rewrites the whole project: each use, each `Dat
 `Duration` annotation (which become `Temporal.ZonedDateTime` and `Temporal.Duration`), and the
 imports, which disappear (`@momentum-js/luxon/polyfill` becomes `temporal-polyfill/global`).
 Otherwise it rewrites only self-contained expressions, which start from a momentum factory and
-end in a plain value, such as `DateTime.fromMillis(ms).setZone("Asia/Tokyo").hour`. No momentum
-value outlives them, so the rest of the program is untouched. Run `check` again afterwards to see
-what is left.
+end in a plain value, such as `DateTime.fromMillis(ms).setZone("Asia/Tokyo").hour`, and the local
+constants they use. A `const` that is not exported becomes a Temporal value, with its annotation,
+when every reference to it, as TypeScript resolves them, is part of such an expression or starts
+another such constant. A constant that is returned, passed to a function, put in an object,
+exported or used by a member with no replacement stays a momentum value, and so do the
+expressions that use it. No momentum value crosses that boundary, so the rest of the program is
+untouched. Run `check` again afterwards to see what is left.
 
 The new text keeps everything outside the rewritten expressions byte for byte. After writing,
 `apply` type-checks the changed files and reports any new errors.
@@ -136,7 +140,8 @@ invalid DateTimes, whose checks (`isValid`) become try/catch around the place th
 
 - CommonJS `require("@momentum-js/luxon")` and JSDoc type references in JavaScript files are
   reported but not rewritten.
-- Partial rewrites cover self-contained expressions only, not yet values kept in local variables.
+- Partial rewrites follow values through local constants, not through `let` or `var` variables,
+  parameters, properties or return values.
 - Rewrites are exact, not minimal: `DateTime.fromMillis(ms).setZone(zone)` becomes two Temporal
   calls where one would do. Run your formatter afterwards; long lines are left as they are.
 - Values that pass through code typed `any` are invisible to the type checker; the report flags
@@ -162,7 +167,7 @@ passing, and Day.js's own suite (1.11.23) is vendored in `packages/dayjs/` with 
 (`bun run sync-dayjs` re-vendors it from a checkout, pointing its imports at the package's entry
 points). `bun run test:dayjs-suite` runs it against that source before and after the exact
 rewrites, applied file by file since a few files load badMutable, which stops every rewrite in a
-project: the 227 rewrites in 9 of its 93 files leave every passing test passing, in New York (785
+project: the 255 rewrites in 11 of its 93 files leave every passing test passing, in New York (785
 of 788) as in Auckland (784 of 788), one fewer from November to mid-March, when New York is on
 standard time and a Day.js test of a repeated wall-clock time fails before and after (the
 `dayjs-tz-parse` difference). The rewritten suite runs on temporal-polyfill, whose

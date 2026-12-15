@@ -137,6 +137,32 @@ describe("a project that cannot switch completely", () => {
   );
 });
 
+describe("local constants in a project that cannot switch completely", () => {
+  test(
+    "become Temporal values when every reference converts, and compute the same values",
+    () => {
+      const dir = copy("locals");
+      try {
+        const values = () => ({
+          ...exportsOf(dir, "src/app.ts"),
+          ...exportsOf(dir, "src/calendar.ts"),
+        });
+        const before = values();
+        const result = cli("apply", dir);
+        expect(result.status).toBe(1);
+        expect(result.stdout).toContain("20 rewrites in 2 files");
+        for (const file of ["app.ts", "calendar.ts"])
+          expect(readFileSync(join(dir, "src", file), "utf8")).toBe(expected("locals", file));
+        expect(run("bun", ["check", "-p", dir, "--no-pretty"]).status).toBe(0);
+        expect(values()).toEqual(before);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+    timeout
+  );
+});
+
 describe("a project that can switch completely", () => {
   const accept = "--accept=repeated-wall-time,iso-format,duration-calendar-units";
 

@@ -114,10 +114,26 @@ export interface FileInfo {
   imports: { node: Node; module: string }[];
 }
 
+/**
+ * A local `const` that holds a momentum value, with every reference the checker resolves to it:
+ * partial rewrites may turn it into a Temporal value when all of those references convert.
+ */
+export interface Local {
+  file: string;
+  /** `const name = initializer`, not exported. */
+  declaration: Node;
+  initializer: Node;
+  /** The declaration's type annotation, if it has one. */
+  annotation: Node | undefined;
+  /** The identifiers that refer to the constant. */
+  references: readonly Node[];
+}
+
 export interface Analysis {
   root: string;
   files: FileInfo[];
   uses: Use[];
+  locals: Local[];
   facts: Facts;
   inferred: boolean;
 }
@@ -192,6 +208,14 @@ export function skipParentheses(node: Node): Node {
   return n;
 }
 
+/** Parentheses and non-null assertions: unlike casts, they leave a value's type to the value. */
+export function skipTransparent(node: Node): Node {
+  let n = node;
+  while (n.kind === SyntaxKind.ParenthesizedExpression || n.kind === SyntaxKind.NonNullExpression)
+    n = (n as any).expression;
+  return n;
+}
+
 export async function analyze(
   loaded: LoadedProject,
   modules: readonly string[] = defaultModules
@@ -200,6 +224,7 @@ export async function analyze(
   const checker = project.checker;
   const facts = { settings: new Set<string>(), localeConfigured: false };
   const files: FileInfo[] = [];
+  const locals: Local[] = [];
   const uses: (Omit<Use, "outcome" | "compute"> & {
     outcomeOf: () => Outcome;
     computeOf: (r: Renderer) => Outcome;
@@ -225,6 +250,18 @@ export async function analyze(
       if (nodes.length === 1) return [undefined];
       const half = Math.ceil(nodes.length / 2);
       return [...(await typesAt(nodes.slice(0, half))), ...(await typesAt(nodes.slice(half)))];
+    }
+  }
+
+  /** The symbols of many nodes, in one request, isolating nodes that make the API panic. */
+  async function symbolsAt(nodes: Node[]): Promise<({ id: number } | undefined)[]> {
+    try {
+      return await checker.getSymbolAtLocation(nodes);
+    } catch (error) {
+      if (!String(error).includes("panic:")) throw error;
+      if (nodes.length === 1) return [undefined];
+      const half = Math.ceil(nodes.length / 2);
+      return [...(await symbolsAt(nodes.slice(0, half))), ...(await symbolsAt(nodes.slice(half)))];
     }
   }
 
@@ -394,6 +431,12 @@ export async function analyze(
     const calls: Node[] = [];
     const typeRefs: Node[] = [];
     const idents: Node[] = [];
+    /** `const` declarations of one name with an initializer, not exported: candidate locals. */
+    const constDeclarations: Node[] = [];
+    /** Identifiers that may refer to a variable, by name. */
+    const named = new Map<string, Node[]>();
+    /** Names used where the checker answers with another symbol than the variable's. */
+    const opaqueNames = new Set<string>();
     const moduleUses: { node: Node; reason: string }[] = [];
     let single = 0;
     let double = 0;
@@ -457,9 +500,41 @@ export async function analyze(
         case SyntaxKind.TypeReference:
           typeRefs.push(node);
           break;
-        case SyntaxKind.Identifier:
-          if (importedNames.has((node as any).text)) idents.push(node);
+        case SyntaxKind.Identifier: {
+          const name = (node as any).text as string;
+          if (importedNames.has(name)) idents.push(node);
+          const p = node.parent as any;
+          // { name } and export { name } name a property or an export, not the variable
+          if (
+            p?.kind === SyntaxKind.ShorthandPropertyAssignment ||
+            p?.kind === SyntaxKind.ExportSpecifier
+          )
+            opaqueNames.add(name);
+          else if (
+            !(p?.kind === SyntaxKind.PropertyAccessExpression && p.name === node) &&
+            !(p?.kind === SyntaxKind.QualifiedName && p.right === node) &&
+            !(p?.kind === SyntaxKind.PropertyAssignment && p.name === node)
+          )
+            named.set(name, [...(named.get(name) ?? []), node]);
           break;
+        }
+        case SyntaxKind.VariableDeclaration: {
+          const list = node.parent as any;
+          const statement = list?.parent as any;
+          if (
+            (node as any).name?.kind === SyntaxKind.Identifier &&
+            (node as any).initializer !== undefined &&
+            list?.kind === SyntaxKind.VariableDeclarationList &&
+            statement?.kind === SyntaxKind.VariableStatement &&
+            text.startsWith("const", list.getStart(sourceFile)) &&
+            !(statement.modifiers ?? []).some(
+              (m: Node) =>
+                m.kind === SyntaxKind.ExportKeyword || m.kind === SyntaxKind.DeclareKeyword
+            )
+          )
+            constDeclarations.push(node);
+          break;
+        }
         case SyntaxKind.StringLiteral:
           if (text[node.getStart(sourceFile)] === "'") single++;
           else double++;
@@ -1107,6 +1182,53 @@ export async function analyze(
           none("the class itself is passed around; its Temporal counterpart has a different API")
         );
     }
+
+    // constants holding a momentum value, and every reference to them, as the checker sees them
+    const valueUses = new Set<Node>();
+    for (const u of uses)
+      if (u.file === path && u.kind === "member" && u.produces) valueUses.add(u.node);
+    // a top-level constant of a script is global: other files may refer to it
+    const isModule = ((sourceFile as any).statements as any[]).some(
+      (s) =>
+        s.kind === SyntaxKind.ImportDeclaration ||
+        s.kind === SyntaxKind.ImportEqualsDeclaration ||
+        s.kind === SyntaxKind.ExportDeclaration ||
+        s.kind === SyntaxKind.ExportAssignment ||
+        (s.modifiers ?? []).some((m: Node) => m.kind === SyntaxKind.ExportKeyword)
+    );
+    const candidates = constDeclarations.filter(
+      (d) =>
+        valueUses.has(skipTransparent((d as any).initializer)) &&
+        !opaqueNames.has((d as any).name.text) &&
+        (isModule || d.parent?.parent?.parent?.kind !== SyntaxKind.SourceFile)
+    );
+    if (candidates.length > 0) {
+      const declarationNames = new Set(candidates.map((d) => (d as any).name as Node));
+      const names = new Set(candidates.map((d) => (d as any).name.text as string));
+      const others = [...names]
+        .flatMap((n) => named.get(n) ?? [])
+        .filter((i) => !declarationNames.has(i));
+      const symbols = await symbolsAt([...declarationNames, ...others]);
+      const otherSymbols = symbols.slice(declarationNames.size);
+      // a name the checker cannot resolve somewhere might be a reference it does not report
+      const unresolved = new Set(
+        others.filter((_, i) => otherSymbols[i] === undefined).map((i) => (i as any).text)
+      );
+      candidates.forEach((d, i) => {
+        const name = (d as any).name.text;
+        const symbol = symbols[i];
+        if (symbol === undefined || unresolved.has(name)) return;
+        locals.push({
+          file: path,
+          declaration: d,
+          initializer: (d as any).initializer,
+          annotation: (d as any).type,
+          references: others.filter(
+            (o, j) => (o as any).text === name && otherSymbols[j]?.id === symbol.id
+          ),
+        });
+      });
+    }
     files.push(file);
   }
 
@@ -1114,7 +1236,7 @@ export async function analyze(
     const { outcomeOf, computeOf, ...rest } = u;
     return { ...rest, outcome: outcomeOf(), compute: computeOf };
   });
-  return { root, files, uses: finished, facts, inferred: loaded.inferred };
+  return { root, files, uses: finished, locals, facts, inferred: loaded.inferred };
 
   function rerender(value: Static, node: Node, r: Renderer): Static {
     if (value.kind !== "object") return value;
@@ -1175,7 +1297,10 @@ export function verdict(analysis: Analysis, accepted: ReadonlySet<DifferenceId>)
 /**
  * The uses `apply` rewrites. When the whole project converts, all of them. Otherwise only closed
  * chains: expressions that start from a momentum factory and end in a plain value, so that no
- * momentum object outlives the expression and nothing else in the program sees the change.
+ * momentum object outlives the expression and nothing else in the program sees the change. A
+ * local constant can link such chains: it becomes a Temporal value when its initializer is a
+ * chain that converts and every reference to it ends, through uses that convert, in plain values
+ * or in the initializer of another such constant.
  */
 export function selectRewrites(
   analysis: Analysis,
@@ -1183,19 +1308,88 @@ export function selectRewrites(
 ): { uses: Use[]; whole: boolean } {
   const v = verdict(analysis, accepted);
   const convertible = (u: Use) =>
-    u.outcome.kind === "rewrite" && u.outcome.differences.every((d) => accepted.has(d));
+    u.outcome.kind === "rewrite" &&
+    u.outcome.differences.every((d) => accepted.has(d)) &&
+    !u.partialBlocked;
   if (v.fullSwitch) return { uses: analysis.uses.filter((u) => u.kind !== "module"), whole: true };
   const members = new Map<Node, Use>();
-  for (const u of analysis.uses) if (u.kind === "member") members.set(u.node, u);
+  const types = new Map<Node, Use>();
+  /** The uses that take each value as an input, past parentheses but not casts. */
+  const consumers = new Map<Node, Use[]>();
+  for (const u of analysis.uses) {
+    if (u.kind === "member") members.set(u.node, u);
+    if (u.kind === "type") types.set(u.node, u);
+    for (const i of u.inputs) {
+      const k = skipTransparent(i);
+      consumers.set(k, [...(consumers.get(k) ?? []), u]);
+    }
+  }
+  const localOf = new Map<Node, Local>();
+  const initializing = new Map<Node, Local>();
+  for (const l of analysis.locals) {
+    for (const r of l.references) localOf.set(r, l);
+    initializing.set(skipTransparent(l.initializer), l);
+  }
+  const ends = (u: Use) =>
+    (u.kind === "member" && u.produces === null) ||
+    u.kind === "compare" ||
+    u.kind === "valueOf" ||
+    u.kind === "toString";
+  const within = (inner: Node, outer: Node) => inner.pos >= outer.pos && inner.end <= outer.end;
+
+  // the candidates: an initializer that is a momentum call without a cast, an annotation that
+  // converts and no other momentum type in the declaration
+  const qualified = new Set(
+    analysis.locals.filter((l) => {
+      if (l.references.length === 0 || !members.has(skipTransparent(l.initializer))) return false;
+      if (l.annotation !== undefined) {
+        const t = types.get(l.annotation);
+        if (t === undefined || !convertible(t)) return false;
+      }
+      for (const t of types.values())
+        if (t.file === l.file && t.node !== l.annotation && within(t.node, l.declaration))
+          return false;
+      return true;
+    })
+  );
+  /** Whether a value is a chain that converts, from factories or qualified constants. */
   const chain = (node: Node, out: Use[]): boolean => {
     const u = members.get(skipParentheses(node));
-    if (u === undefined || !convertible(u) || u.partialBlocked) return false;
+    if (u === undefined) {
+      const l = localOf.get(skipTransparent(node));
+      return l !== undefined && qualified.has(l);
+    }
+    if (!convertible(u)) return false;
     out.push(u);
     return u.inputs.every((i) => chain(i, out));
   };
+  /** Whether every use of a value converts and ends in plain values or a qualified constant. */
+  const contained = (node: Node): boolean => {
+    const cs = consumers.get(node);
+    if (cs === undefined) {
+      const l = initializing.get(node);
+      return l !== undefined && qualified.has(l);
+    }
+    return cs.every(
+      (u) =>
+        convertible(u) &&
+        u.inputs.every((i) => chain(i, [])) &&
+        (ends(u) || (u.kind === "member" && contained(u.node)))
+    );
+  };
+  // the largest set of constants that qualify together
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const l of qualified)
+      if (!chain(l.initializer, []) || !l.references.every(contained)) {
+        qualified.delete(l);
+        changed = true;
+      }
+  }
+
   const selected = new Set<Use>();
   for (const u of analysis.uses) {
-    if (!convertible(u) || u.partialBlocked) continue;
+    if (!convertible(u)) continue;
     const parts: Use[] = [];
     let ok = false;
     if (u.kind === "member" && u.produces === null) ok = u.inputs.every((i) => chain(i, parts));
@@ -1205,6 +1399,12 @@ export function selectRewrites(
       selected.add(u);
       for (const p of parts) selected.add(p);
     }
+  }
+  for (const l of qualified) {
+    const parts: Use[] = [];
+    chain(l.initializer, parts);
+    for (const p of parts) selected.add(p);
+    if (l.annotation !== undefined) selected.add(types.get(l.annotation)!);
   }
   return { uses: analysis.uses.filter((u) => selected.has(u)), whole: false };
 }

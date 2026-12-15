@@ -60,7 +60,7 @@ alone.
 - Day.js's own test suite, the one in this directory: `bun run test:dayjs-suite` runs it against
   this source, applies the exact rewrites to a copy of it, file by file since a few files load
   badMutable, which stops every rewrite in a project, and runs the copy: every test that passed
-  must still pass. The 227 rewrites in 9 of its 93 files leave 785 of 788 tests passing before and
+  must still pass. The 255 rewrites in 11 of its 93 files leave 785 of 788 tests passing before and
   after in New York, 784 of 788 in Auckland, while New York is on daylight saving time (mid-March
   to early November), and one fewer the rest of the year: a Day.js test parses a repeated New York
   wall-clock time and expects the earlier instant, which `dayjs.tz` returns only in summer, since

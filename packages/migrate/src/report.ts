@@ -37,7 +37,7 @@ export function textReport(
   lines.push(
     v.fullSwitch
       ? "Full switch: yes. `apply` replaces every use and removes the library's imports."
-      : "Full switch: no. `apply` would only rewrite self-contained expressions; the rest is listed below."
+      : "Full switch: no. `apply` would only rewrite self-contained expressions and the local constants they use; the rest is listed below."
   );
   lines.push("");
   lines.push(`  ${v.exact.length} exact rewrites`);

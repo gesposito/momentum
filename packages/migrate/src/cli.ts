@@ -118,7 +118,7 @@ async function main(): Promise<number> {
     }
     const rewritten = uses.filter((u) => u.kind !== "implicit" && u.kind !== "escape").length;
     console.log(
-      `${whole ? "Whole project" : "Self-contained expressions only"}: ${rewritten} rewrites in ${changed.length} files.`
+      `${whole ? "Whole project" : "Self-contained expressions and local constants only"}: ${rewritten} rewrites in ${changed.length} files.`
     );
     if (options.has("dry-run")) {
       for (const c of changed)
