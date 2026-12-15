@@ -145,19 +145,22 @@ import { Temporal } from "temporal-polyfill/implementation";
 
 const a = Temporal.ZonedDateTime.from("2026-01-01T00:00[Asia/Calcutta]");
 const b = Temporal.ZonedDateTime.from("2026-01-02T00:00[Asia/Kolkata]");
-b.since(a, { largestUnit: "days" }); // Node 26: P1D; Bun: RangeError: Mismatching TimeZones
+b.since(a, { largestUnit: "days" }); // Node 26: P1D; Bun: RangeError: Mismatching time zones
 ```
 
-temporal-polyfill 1.0.6 identifies a zone by what `Intl.DateTimeFormat`'s `resolvedOptions()`
-returns as its `timeZone`, which V8 canonicalizes (`Asia/Kolkata` gives `Asia/Calcutta`). The
-JavaScriptCore of Bun 1.4.3 and 1.4.4, on macOS and Linux alike, returns the identifier as given, as
-the specification now requires (test262's `intl402/DateTimeFormat/timezone-not-canonicalized.js`),
-so the polyfill takes `Asia/Calcutta` and `Asia/Kolkata` for different zones: `equals` is false, and
-`since` and `until` in days or longer units throw. Bun's native Temporal gets both right. Under
-`MOMENTUM_TEMPORAL=polyfill bun test`, this fails the migration tool's `each documented difference
-is real > link-name-equality`, which expects Temporal to treat the two names as one zone; momentum
-compares zone names itself, so the library is not affected. Reported as
-[fullcalendar/temporal-polyfill#118](https://github.com/fullcalendar/temporal-polyfill/issues/118).
+temporal-polyfill (1.0.6 to 1.0.9) identifies a zone by what `Intl.DateTimeFormat`'s
+`resolvedOptions()` returns as its `timeZone`, which V8 canonicalizes (`Asia/Kolkata` gives
+`Asia/Calcutta`). The JavaScriptCore of Bun 1.4.3 to 1.4.5, on macOS and Linux alike, returns the
+identifier as given, as the specification now requires (test262's
+`intl402/DateTimeFormat/timezone-not-canonicalized.js`), so the polyfill takes `Asia/Calcutta` and
+`Asia/Kolkata` for different zones: `equals` is false, and `since` and `until` in days or longer
+units throw. Bun's native Temporal gets both right. Under `MOMENTUM_TEMPORAL=polyfill bun test`,
+this fails the migration tool's `each documented difference is real > link-name-equality`, which
+expects Temporal to treat the two names as one zone; momentum compares zone names itself, so the
+library is not affected. Reported as
+[fullcalendar/temporal-polyfill#118](https://github.com/fullcalendar/temporal-polyfill/issues/118),
+which was closed on 2026-11-04 as a known limitation: native Temporal gets it right, and a table of
+links would add about 1.5 kB gzipped to the polyfill.
 
 ## Other differences handled in the test setup
 

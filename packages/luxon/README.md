@@ -158,17 +158,18 @@ IANA zone beats Luxon in both cores, because Temporal answers offset queries dir
 through `Intl.DateTimeFormat`. Building a DateTime from wall-clock fields, and reading the fields
 of a fresh one, cost more than in Luxon: about two thirds of that time is spent in the engines'
 own `Temporal.PlainDateTime` and `Temporal.ZonedDateTime` constructors and field getters, which
-the opt-out avoids. On temporal-polyfill the gap is wider: creating a DateTime from numbers and
-reading a few fields takes about 10 µs with the Temporal-native core and under 1 µs with the
-opt-out, which the transition-window cache keeps within a few percent of native. Runtimes that
-need the polyfill are better served by the opt-out.
+the opt-out avoids. On temporal-polyfill 1.0.9 the gap is wider: creating a DateTime from numbers
+and reading a few fields takes about 3.5 µs on Node (2 µs on Bun) with the Temporal-native core
+and 0.5 µs with the opt-out, as fast as with native Temporal, because the transition-window cache
+answers its offset queries. Dates spread over years miss that cache more often, which brings the
+opt-out to about 2 µs. Runtimes that need the polyfill are better served by the opt-out.
 
 Footprint, from `bun run benchmark:memory` (Bun 1.4.3) and `bun run benchmark:memory:node`
 (Node 26.12):
 
 | | `@momentum-js/luxon` | Luxon 3.7 |
 | --- | --- | --- |
-| Bundle, minified, both cores | 82.5 kB, 25.9 kB gzipped | 79.8 kB, 24.1 kB gzipped |
+| Bundle, minified, both cores | 82.0 kB, 25.7 kB gzipped | 79.8 kB, 24.1 kB gzipped |
 | npm package, unpacked | 1.8 MB, with sources and source maps | 4.6 MB |
 | A DateTime until its fields are read | about 610 bytes, 690 with the opt-out | 680–690 bytes |
 | Zone caches after touching 100 zones | 13–100 kB of offset windows | 5.9 MB of ICU memory on Bun, 5.3 MB resident on Node, for its per-zone `Intl.DateTimeFormat` |

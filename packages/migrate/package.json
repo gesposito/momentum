@@ -40,7 +40,7 @@
     "prepack": "bun scripts/build.ts"
   },
   "dependencies": {
-    "temporal-polyfill": "^1.0.6",
+    "temporal-polyfill": "^1.0.9",
     "typescript": "~7.0.2"
   }
 }

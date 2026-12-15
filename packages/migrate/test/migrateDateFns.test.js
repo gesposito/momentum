@@ -107,17 +107,6 @@ const awayFromMonthEnds = awayFromDstPair.filter(
     e.getDate() <= 27 &&
     (setMonthSpansTheRange || Math.abs(d.getTime() - e.getTime()) <= 8.64e15)
 );
-// temporal-polyfill 1.0.6 rounds the sub-second part of instants before 1970 toward 1970 in
-// Instant#toString, ZonedDateTime#toString and Instant#round (fullcalendar/temporal-polyfill#117,
-// docs/upstream.md): until the fix ships, the formats that truncate to the second are checked on
-// whole seconds there
-const instantTruncationIsRight =
-  T.Instant.fromEpochMilliseconds(-1).toString({ smallestUnit: "second" }) ===
-  "1969-12-31T23:59:59Z";
-const wholeSecondsBefore1970 = (dates) =>
-  instantTruncationIsRight
-    ? dates
-    : dates.filter((d) => d.getTime() >= 0 || d.getMilliseconds() === 0);
 // iso-format: date-fns writes Z for a zero offset and truncates a sub-minute one, Temporal +00:00
 // and the offset rounded to the minute; the strings agree for the other offsets, which a zone
 // such as UTC never has (the formats with an offset are not checked there)
@@ -632,12 +621,7 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
       ["formatISO", [obj({ representation: lit("date") })], []],
       ...(zoneHasOffsets
         ? [
-            [
-              "formatRFC3339",
-              [],
-              ["iso-format", "date-fns-years"],
-              wholeSecondsBefore1970(sameOffsetString(since1000)),
-            ],
+            ["formatRFC3339", [], ["iso-format", "date-fns-years"], sameOffsetString(since1000)],
             [
               "formatRFC3339",
               [obj({ fractionDigits: lit(3) })],
@@ -689,7 +673,7 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
     // formatISO writes Z for a zero offset where Temporal writes +00:00: iso-format
     if (zoneHasOffsets)
       fc.assert(
-        fc.property(wholeSecondsBefore1970(sameOffsetString(fourDigitYears)), (d) =>
+        fc.property(sameOffsetString(fourDigitYears), (d) =>
           same(
             dateFns.formatISO(d),
             evaluate(

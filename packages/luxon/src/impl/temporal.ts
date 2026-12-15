@@ -91,34 +91,16 @@ export function offsetMinutes(zdt: ZonedDateTime): number {
 }
 
 // Native engines recompute the wall clock in every ZonedDateTime getter (about 200 ns each on
-// JavaScriptCore), so the fields are cheaper to read from one PlainDateTime there, whose getters
-// are plain field reads. temporal-polyfill caches the wall clock of a ZonedDateTime but builds
-// PlainDateTimes slowly, so it is read directly. Decided once per Temporal implementation.
-// Upstream: the getter cost in V8 (https://issues.chromium.org/issues/575359795) and
-// JavaScriptCore (https://bugs.webkit.org/show_bug.cgi?id=328057); the polyfill's PlainDateTime
-// cost is mostly a debug string it attaches to every object
-// (https://github.com/fullcalendar/temporal-polyfill/issues/116); see docs/upstream.md.
-let inspectedApi: TemporalApi | null = null;
-let readThroughPlainDateTime = true;
-
-function isNativeCode(fn: unknown): boolean {
-  try {
-    return Function.prototype.toString.call(fn).includes("[native code]");
-  } catch {
-    return true;
-  }
-}
+// JavaScriptCore), so the fields are read from one PlainDateTime, whose getters are plain field
+// reads; on temporal-polyfill both routes cost the same. Upstream: the getter cost in V8
+// (https://issues.chromium.org/issues/575359795) and JavaScriptCore
+// (https://bugs.webkit.org/show_bug.cgi?id=328057); see docs/upstream.md.
 
 /**
  * Calendar fields of the wall clock of a ZonedDateTime.
  */
 export function wallClock(zdt: ZonedDateTime): GregorianDateTime {
-  const api = temporal();
-  if (api !== inspectedApi) {
-    inspectedApi = api;
-    readThroughPlainDateTime = isNativeCode(api.ZonedDateTime);
-  }
-  const p = readThroughPlainDateTime ? zdt.toPlainDateTime() : zdt;
+  const p = zdt.toPlainDateTime();
   return {
     year: p.year,
     month: p.month,
@@ -210,9 +192,8 @@ export function resolveWallClock(
   // pick it, and it does when the zone really has that offset at the instant the guess implies.
   // That is what ZonedDateTime.from's offset: "prefer" decides; asking the zone's cached offsets
   // (offsetAt) first keeps a guess taken in another season cheap. The cache only shortlists the
-  // candidate: a conversion with "later" disambiguation confirms it, so that a wrong cached
-  // window (temporal-polyfill misses a few historical transitions,
-  // https://github.com/fullcalendar/temporal-polyfill/pull/114) can never pick an instant.
+  // candidate: a conversion with "later" disambiguation confirms it, so the instant picked is
+  // always one that Temporal itself gives for that wall clock.
   if (offsetGuess !== undefined && offsetGuess < o) {
     const later = ts + Math.round((o - offsetGuess) * 60) * 1000;
     // an instant beyond the end of Temporal's range is no candidate
@@ -319,9 +300,6 @@ export function resetOffsetCache(): void {
   offsetWindows.clear();
 }
 
-// longer than the gap between consecutive transitions in any zone that has them
-const LOOKBACK_MS = 366 * 86400000;
-
 function transitionWindow(timeZone: string, exact: number): OffsetWindow {
   const zdt = zonedDateTime(exact, timeZone),
     offset = offsetMinutes(zdt);
@@ -331,41 +309,17 @@ function transitionWindow(timeZone: string, exact: number): OffsetWindow {
     return { start: exact, end: exact + 1, offset };
   }
 
-  // the first transition at or after `exact`: look from a millisecond earlier so that a
-  // transition exactly at `exact` is found
-  const upcoming = (
-    exact > -MAX_EPOCH_MS ? zdt.subtract({ milliseconds: 1 }) : zdt
-  ).getTimeZoneTransition("next");
-
-  let start: number, end: number;
-  if (upcoming !== null && upcoming.epochMilliseconds === exact) {
-    const following = zdt.getTimeZoneTransition("next");
-    start = exact;
-    end = following ? following.epochMilliseconds : Infinity;
-  } else {
-    end = upcoming ? upcoming.epochMilliseconds : Infinity;
-    // the last transition before `exact`, found by walking forward from a year earlier:
-    // temporal-polyfill answers getTimeZoneTransition("previous") incorrectly beyond its rule
-    // horizon (https://github.com/fullcalendar/temporal-polyfill/pull/113)
-    start = Math.max(exact - LOOKBACK_MS, -MAX_EPOCH_MS);
-    let transition = zonedDateTime(start, timeZone).getTimeZoneTransition("next");
-    while (transition !== null && transition.epochMilliseconds < exact) {
-      start = transition.epochMilliseconds;
-      transition = transition.getTimeZoneTransition("next");
-    }
-  }
-
-  // temporal-polyfill's "next" also misses a few historical transitions (Asia/Manila's move
-  // across the date line on 1844-12-31, for one:
-  // https://github.com/fullcalendar/temporal-polyfill/pull/114), so the offset is confirmed at
-  // both ends of the window; where it differs, only the queried instant is remembered
-  if (
-    offsetMinutes(zonedDateTime(start, timeZone)) !== offset ||
-    (end !== Infinity && offsetMinutes(zonedDateTime(end - 1, timeZone)) !== offset)
-  ) {
-    return { start: exact, end: exact + 1, offset };
-  }
-  return { start, end, offset };
+  // the last transition at or before `exact` (looking from a millisecond later, so that a
+  // transition exactly at `exact` is found) and the first one after it
+  const previous = (
+      exact < MAX_EPOCH_MS ? zdt.add({ milliseconds: 1 }) : zdt
+    ).getTimeZoneTransition("previous"),
+    next = zdt.getTimeZoneTransition("next");
+  return {
+    start: previous ? previous.epochMilliseconds : -MAX_EPOCH_MS,
+    end: next ? next.epochMilliseconds : Infinity,
+    offset,
+  };
 }
 
 /**
