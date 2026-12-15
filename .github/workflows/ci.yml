@@ -1,0 +1,86 @@
+# The checks of CLAUDE.md's command list, on Linux. mise installs the Node and Bun of mise.toml.
+# Actions are pinned to full commit hashes; the comments name their releases.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Format, types and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.10.17
+      - run: bun install --frozen-lockfile
+      - run: bun fmt --check
+      - run: bun run typecheck
+      - run: bun run build
+
+  jest:
+    name: Jest (${{ matrix.script }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # native Temporal with the default core, temporal-polyfill, and Luxon's algorithms
+        script: [test, "test:polyfill", "test:opt-out"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.10.17
+      - run: bun install --frozen-lockfile
+      - run: bun run ${{ matrix.script }}
+
+  bun:
+    name: bun test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.10.17
+      - run: bun install --frozen-lockfile
+      # fails only on failures beyond packages/luxon/test/bun-known-failures.txt (3 on Linux)
+      - run: bun run test:bun
+
+  suites:
+    name: Day.js and date-fns suites
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.10.17
+      - run: bun install --frozen-lockfile
+      # each library's own suite before and after the migration tool's rewrites
+      - run: bun run test:dayjs-suite
+      - run: bun run test:date-fns-suite
+      # the property tests against each library, in ten system zones
+      - run: bun run test:dayjs-zones
+      - run: bun run test:date-fns-zones
