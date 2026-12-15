@@ -15,8 +15,8 @@ section holds the macOS-only failures; `scripts/test-bun.ts` fails only on new f
 
 Bun on macOS links the system's ICU (`/usr/lib/libicucore.A.dylib`, ICU 78.1 with Apple's locale
 data), while its Linux and Windows builds bundle ICU 78.3, the version Node 26 ships. The same Bun
-build gives Node's results on Linux (checked with the `oven/bun:1.4.3` and `oven/bun:1.4.4` images),
-and macOS's own `jsc` gives Bun's results on macOS.
+build gives Node's results on Linux (checked with the `oven/bun:1.4.3`, `oven/bun:1.4.4` and
+`oven/bun:1.4.5` images), and macOS's own `jsc` gives Bun's results on macOS.
 [oven-sh/bun#40085](https://github.com/oven-sh/bun/issues/40085) (open) reports section 2, and [a
 comment on it](https://github.com/oven-sh/bun/issues/40085#issuecomment-6265812438) the others.
 
@@ -108,19 +108,21 @@ Temporal (`packages/migrate/test/migrateDateFns.test.js`) keep their pairs withi
 a probe finds the bug. Not a test of Luxon's suite, so not in the allowlist. Reported as
 [oven-sh/bun#46342](https://github.com/oven-sh/bun/issues/46342): a guard in JavaScriptCore's
 `DatePrototype.cpp` checks the month count instead of the resulting year, and the fix,
-[oven-sh/WebKit#616](https://github.com/oven-sh/WebKit/pull/616), is in review.
+[oven-sh/WebKit#616](https://github.com/oven-sh/WebKit/pull/616), waits for review (Bun's pull
+request that ran its CI against it, #42193, was closed as stale on 2026-11-17, to be reopened when
+it lands).
 
 ## macOS only, with the system's time zone data 2026e
 
 ### 8. The POSIX-style US zones are rejected
 
 ```js
-new Intl.DateTimeFormat("en-US", { timeZone: "PST8PDT" }); // Bun 1.4.3 and 1.4.4 on macOS: RangeError
+new Intl.DateTimeFormat("en-US", { timeZone: "PST8PDT" }); // Bun 1.4.3 to 1.4.5 on macOS: RangeError
 Temporal.Now.zonedDateTimeISO("EST5EDT"); // RangeError: 'EST5EDT' is not a valid time zone identifier
 ```
 
-`EST5EDT`, `CST6CDT`, `MST7MDT` and `PST8PDT` are IANA names, which Node accepts. Bun 1.4.3 and
-1.4.4 on macOS throw for them, in `Intl.DateTimeFormat` and in Temporal alike, since macOS installed
+`EST5EDT`, `CST6CDT`, `MST7MDT` and `PST8PDT` are IANA names, which Node accepts. Bun 1.4.3 to
+1.4.5 on macOS throw for them, in `Intl.DateTimeFormat` and in Temporal alike, since macOS installed
 the time zone data 2026e for its ICU (`/var/db/timezone/icutz/icutz44l.dat`, 2026-10-19); with
 `ICU_TIMEZONE_FILES_DIR=/nonexistent`, which makes Apple's ICU use its built-in data, they work. In
 that data the four are zones of their own again rather than links, and JavaScriptCore drops the
@@ -134,7 +136,9 @@ and work there in 1.4.4: the `oven/bun:1.4.4` image, the same revision with the 
 accepts all eight. Reported as [oven-sh/bun#46865](https://github.com/oven-sh/bun/issues/46865),
 where Bun's triage traced the cause; the fix, which maps the four names to their city zones before
 asking ICU, is on Bun's main branch (#47281, with oven-sh/WebKit#936), and the canary
-`1.4.4-canary.1+da867c60b` passes both tests on this Mac.
+`1.4.4-canary.1+da867c60b` passes both tests on this Mac. Bun closed the issue on 2026-11-17, but
+1.4.5 (2026-11-19) is a patch release without the fix, so the two tests stay allowlisted until a
+release has it.
 
 ## With temporal-polyfill
 
