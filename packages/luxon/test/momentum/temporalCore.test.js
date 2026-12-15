@@ -289,7 +289,15 @@ describe("wall-clock resolution", () => {
           // an offset the zone really has within two months of that wall clock
           fc.integer({ min: -60, max: 60 }).map((days) => ({ days })),
           fc.integer({ min: -900, max: 900 }),
-          fc.constantFrom(49.93333333333333, -296.03333333333336, 1500, -1440, NaN)
+          fc.constantFrom(
+            49.93333333333333,
+            -296.03333333333336,
+            1500,
+            -1440,
+            NaN,
+            Infinity,
+            -Infinity
+          )
         ),
       })
     );
