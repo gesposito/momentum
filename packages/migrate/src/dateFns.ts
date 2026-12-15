@@ -7,7 +7,7 @@
 // in plain Temporal. Exactness is checked against date-fns itself by
 // packages/migrate/test/migrateDateFns.test.js.
 
-import type { Arg, ClassName, Context, Outcome, RuleKit } from "./rules.js";
+import type { Arg, ClassName, Context, Outcome, RuleKit, Shape } from "./rules.js";
 import type { DifferenceId } from "./differences.js";
 
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
@@ -18,10 +18,11 @@ const isoInstant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|
 interface Read {
   zdt: string;
   differences: DifferenceId[];
+  shape?: Shape;
 }
 
 export function defineDateFnsRules(kit: RuleKit) {
-  const { staticCall, unsupported, rewrite, none, str, temporal } = kit;
+  const { staticCall, unsupported, rewrite, none, str, temporal, zonedInstant, epochOf } = kit;
   const owner: ClassName = "DateFns";
   const zone = "Temporal.Now.timeZoneId()";
   const ignoreOffset = (q: string) => `{ offset: ${str("ignore", q)} }`;
@@ -31,19 +32,21 @@ export function defineDateFnsRules(kit: RuleKit) {
   /** The ZonedDateTime for a Date or timestamp argument, or null when nothing is known about it. */
   function read(arg: Arg | undefined): Read | null {
     if (arg === undefined) return null;
-    if (arg.zoned !== undefined) return { zdt: arg.zoned, differences: [] };
+    if (arg.zoned !== undefined) return { zdt: arg.zoned, differences: [], shape: arg.shape };
     const v = arg.value;
-    const at = (ms: string) =>
-      `Temporal.Instant.fromEpochMilliseconds(${ms}).toZonedDateTimeISO(${zone})`;
+    const at = (ms: string, differences: DifferenceId[]): Read => {
+      const z = zonedInstant(`Temporal.Instant.fromEpochMilliseconds(${ms})`, zone);
+      return { zdt: z.text, differences, shape: z.shape };
+    };
     // an Invalid Date comes back as NaN from date-fns, where Temporal throws
     if (v.kind === "dynamic" && v.type === "date")
-      return { zdt: at(`${arg.text}.getTime()`), differences: ["invalid-throws"] };
+      return at(`${arg.text}.getTime()`, ["invalid-throws"]);
     if (v.kind === "number")
       return Number.isFinite(v.value) && Math.abs(v.value) <= 8.64e15
-        ? { zdt: at(String(Math.trunc(v.value))), differences: [] }
+        ? at(String(Math.trunc(v.value)), [])
         : null;
     if (v.kind === "dynamic" && v.type === "number")
-      return { zdt: at(arg.text), differences: ["invalid-throws", "fractional-amounts"] };
+      return at(arg.text, ["invalid-throws", "fractional-amounts"]);
     return null;
   }
   const unreadable = (what = "the date") =>
@@ -52,13 +55,19 @@ export function defineDateFnsRules(kit: RuleKit) {
     );
 
   /** A rewrite that yields a Date made from `zdt`, which a nested date-fns call can take as it is. */
-  const asDate = (zdt: string, differences: readonly DifferenceId[]): Outcome => ({
+  const asDate = (zdt: string, differences: readonly DifferenceId[], shape?: Shape): Outcome => ({
     kind: "rewrite",
-    text: `new Date(${zdt}.epochMilliseconds)`,
+    text: `new Date(${epochOf(zdt, shape)})`,
     differences: [...new Set(differences)],
     precedence: "member",
     zoned: zdt,
+    ...(shape === undefined ? {} : { shape }),
   });
+  /** An Instant in the system zone, as a Date. */
+  const instantAsDate = (instant: string, differences: readonly DifferenceId[]): Outcome => {
+    const z = zonedInstant(instant, zone);
+    return asDate(z.text, differences, z.shape);
+  };
 
   /** An options argument the rewrite can ignore: absent, or a literal without the keys given. */
   function plainOptions(arg: Arg | undefined, keys: readonly string[] = []): boolean {
@@ -97,14 +106,19 @@ export function defineDateFnsRules(kit: RuleKit) {
   function dated(
     name: string,
     doc: string,
-    apply: (ctx: Context, zdt: string, rest: readonly Arg[]) => Outcome | null,
+    apply: (
+      ctx: Context,
+      zdt: string,
+      rest: readonly Arg[],
+      shape: Shape | undefined
+    ) => Outcome | null,
     { values = 0 }: { values?: number } = {}
   ) {
     staticCall(owner, name, doc, (ctx) => {
       const [date, ...rest] = ctx.args;
       const r = read(date);
       if (r === null) return unreadable();
-      const o = optionsCheck(ctx.args, 1 + values) ?? apply(ctx, r.zdt, rest);
+      const o = optionsCheck(ctx.args, 1 + values) ?? apply(ctx, r.zdt, rest, r.shape);
       if (o === null || o.kind === "none") return o ?? none("not rewritten");
       return { ...o, differences: [...new Set([...r.differences, ...o.differences])] };
     });
@@ -162,7 +176,7 @@ export function defineDateFnsRules(kit: RuleKit) {
     dated(
       name,
       `\`.${op}({ years, months, weeks, days, hours, minutes, seconds })\` from a duration literal (exact for whole amounts; months with days differ: date-fns-dst-steps)`,
-      (ctx, zdt, rest) => {
+      (ctx, zdt, rest, shape) => {
         const [duration, opts] = rest;
         if (duration?.value.kind !== "object") return none("the duration is not an object literal");
         if (!plainOptions(opts)) return inOption();
@@ -182,7 +196,7 @@ export function defineDateFnsRules(kit: RuleKit) {
         if (signs.size > 1)
           return none("the duration mixes signs, which a Temporal duration cannot");
         // an empty duration is the date itself, where Temporal's add({}) throws
-        if (entries.length === 0) return asDate(zdt, differences);
+        if (entries.length === 0) return asDate(zdt, differences, shape);
         // date-fns adds the months, then the days: a skipped time in between shifts the result
         const keys = Object.keys(duration.value.props);
         if (
@@ -478,7 +492,7 @@ export function defineDateFnsRules(kit: RuleKit) {
 
   // --- getters
 
-  const getters: Record<string, [string, (z: string) => string]> = {
+  const getters: Record<string, [string, (z: string, shape: Shape | undefined) => string]> = {
     getYear: ["`.year`", (z) => `${z}.year`],
     getMonth: ["`.month - 1`", (z) => `${z}.month - 1`],
     getDate: ["`.day`", (z) => `${z}.day`],
@@ -502,15 +516,17 @@ export function defineDateFnsRules(kit: RuleKit) {
       (z) => `Temporal.PlainDate.from({ year: ${z}.yearOfWeek, month: 12, day: 28 }).weekOfYear`,
     ],
     getDecade: ["`Math.floor(x.year / 10) * 10`", (z) => `Math.floor(${z}.year / 10) * 10`],
-    getTime: ["`.epochMilliseconds`", (z) => `${z}.epochMilliseconds`],
+    getTime: ["`.epochMilliseconds`", (z, shape) => epochOf(z, shape)],
     getUnixTime: [
       "`Math.trunc(x.epochMilliseconds / 1000)`",
-      (z) => `Math.trunc(${z}.epochMilliseconds / 1000)`,
+      (z, shape) => `Math.trunc(${epochOf(z, shape)} / 1000)`,
     ],
   };
   for (const [name, [doc, get]] of Object.entries(getters))
-    dated(name, `${doc} (exact)`, (ctx, zdt, rest) =>
-      rest.length === 0 || plainOptions(rest[0]) ? rewrite(get(zdt), [], "expression") : inOption()
+    dated(name, `${doc} (exact)`, (ctx, zdt, rest, shape) =>
+      rest.length === 0 || plainOptions(rest[0])
+        ? rewrite(get(zdt, shape), [], "expression")
+        : inOption()
     );
   dated("isLeapYear", "`.inLeapYear` (exact)", (ctx, zdt) => rewrite(`${zdt}.inLeapYear`));
   dated("isWeekend", "`.dayOfWeek >= 6` (exact)", (ctx, zdt) =>
@@ -676,7 +692,13 @@ export function defineDateFnsRules(kit: RuleKit) {
   function paired(
     name: string,
     doc: string,
-    apply: (ctx: Context, a: string, b: string, rest: readonly Arg[]) => Outcome | null
+    apply: (
+      ctx: Context,
+      a: string,
+      b: string,
+      rest: readonly Arg[],
+      shapes: readonly [Shape | undefined, Shape | undefined]
+    ) => Outcome | null
   ) {
     staticCall(owner, name, doc, (ctx) => {
       const [first, second, ...rest] = ctx.args;
@@ -684,7 +706,7 @@ export function defineDateFnsRules(kit: RuleKit) {
       const b = read(second);
       if (a === null || b === null)
         return unreadable(a === null ? "the first date" : "the second date");
-      const o = optionsCheck(ctx.args, 2) ?? apply(ctx, a.zdt, b.zdt, rest);
+      const o = optionsCheck(ctx.args, 2) ?? apply(ctx, a.zdt, b.zdt, rest, [a.shape, b.shape]);
       if (o === null || o.kind === "none") return o ?? none("not rewritten");
       return {
         ...o,
@@ -784,12 +806,12 @@ export function defineDateFnsRules(kit: RuleKit) {
   dated(
     "isPast",
     "`x.epochMilliseconds < Temporal.Now.instant().epochMilliseconds` (exact)",
-    (ctx, zdt) => rewrite(`${zdt}.epochMilliseconds < ${nowMs}`, [], "expression")
+    (ctx, zdt, rest, shape) => rewrite(`${epochOf(zdt, shape)} < ${nowMs}`, [], "expression")
   );
   dated(
     "isFuture",
     "`x.epochMilliseconds > Temporal.Now.instant().epochMilliseconds` (exact)",
-    (ctx, zdt) => rewrite(`${zdt}.epochMilliseconds > ${nowMs}`, [], "expression")
+    (ctx, zdt, rest, shape) => rewrite(`${epochOf(zdt, shape)} > ${nowMs}`, [], "expression")
   );
   dated(
     "isToday",
@@ -859,7 +881,8 @@ export function defineDateFnsRules(kit: RuleKit) {
   paired(
     "differenceInMilliseconds",
     "`a.epochMilliseconds - b.epochMilliseconds` (exact)",
-    (ctx, a, b) => rewrite(`${a}.epochMilliseconds - ${b}.epochMilliseconds`, [], "expression")
+    (ctx, a, b, rest, [sa, sb]) =>
+      rewrite(`${epochOf(a, sa)} - ${epochOf(b, sb)}`, [], "expression")
   );
   /** The rounding of date-fns's time differences: truncation unless the options say otherwise. */
   function rounding(opts: Arg | undefined): string | Outcome {
@@ -880,11 +903,11 @@ export function defineDateFnsRules(kit: RuleKit) {
     paired(
       name,
       `\`Math.trunc((a.epochMilliseconds - b.epochMilliseconds) / ${ms})\`, or the roundingMethod given (exact)`,
-      (ctx, a, b, rest) => {
+      (ctx, a, b, rest, [sa, sb]) => {
         const round = rounding(rest[0]);
         if (typeof round !== "string") return round;
         return rewrite(
-          `${round}((${a}.epochMilliseconds - ${b}.epochMilliseconds) / ${ms}) || 0`,
+          `${round}((${epochOf(a, sa)} - ${epochOf(b, sb)}) / ${ms}) || 0`,
           [],
           "expression"
         );
@@ -1022,7 +1045,7 @@ export function defineDateFnsRules(kit: RuleKit) {
               []
             );
           if (isoInstant.test(v.value) && temporal().Instant.from(v.value))
-            return asDate(`Temporal.Instant.from(${input.text}).toZonedDateTimeISO(${zone})`, []);
+            return instantAsDate(`Temporal.Instant.from(${input.text})`, []);
         } catch {
           return none("Temporal does not read this string");
         }
@@ -1031,7 +1054,7 @@ export function defineDateFnsRules(kit: RuleKit) {
         );
       }
       if (v.kind === "dynamic" && v.type === "string")
-        return asDate(`Temporal.Instant.from(${input.text}).toZonedDateTimeISO(${zone})`, [
+        return instantAsDate(`Temporal.Instant.from(${input.text})`, [
           "iso-grammar",
           "invalid-throws",
         ]);
@@ -1128,7 +1151,8 @@ export function defineDateFnsRules(kit: RuleKit) {
   dated(
     "formatRFC7231",
     "`new Date(x.epochMilliseconds).toUTCString()` (differs before the year 1000: date-fns-years)",
-    (ctx, zdt) => rewrite(`new Date(${zdt}.epochMilliseconds).toUTCString()`, ["date-fns-years"])
+    (ctx, zdt, rest, shape) =>
+      rewrite(`new Date(${epochOf(zdt, shape)}).toUTCString()`, ["date-fns-years"])
   );
   const fixedFormats = (q: string): Record<string, (z: string) => string> => ({
     "yyyy-MM-dd": (z) => `${z}.toPlainDate().toString()`,
@@ -1165,8 +1189,10 @@ export function defineDateFnsRules(kit: RuleKit) {
   dated(
     "toDate",
     "`new Date(x.epochMilliseconds)` (exact)",
-    (ctx, zdt, rest) =>
-      rest.length === 0 ? asDate(zdt, []) : none("toDate with a context argument is not supported"),
+    (ctx, zdt, rest, shape) =>
+      rest.length === 0
+        ? asDate(zdt, [], shape)
+        : none("toDate with a context argument is not supported"),
     { values: 1 }
   );
   staticCall(
@@ -1179,14 +1205,14 @@ export function defineDateFnsRules(kit: RuleKit) {
       if (s === undefined) return none("fromUnixTime takes a number");
       if (s.value.kind === "number")
         return Number.isFinite(s.value.value) && Math.abs(s.value.value) <= 8.64e12
-          ? asDate(
-              `Temporal.Instant.fromEpochMilliseconds(${Math.trunc(s.value.value * 1000)}).toZonedDateTimeISO(${zone})`,
+          ? instantAsDate(
+              `Temporal.Instant.fromEpochMilliseconds(${Math.trunc(s.value.value * 1000)})`,
               []
             )
           : none("this number makes an Invalid Date");
       if (s.value.kind === "dynamic" && s.value.type === "number")
-        return asDate(
-          `Temporal.Instant.fromEpochMilliseconds(Math.trunc(${s.text} * 1000)).toZonedDateTimeISO(${zone})`,
+        return instantAsDate(
+          `Temporal.Instant.fromEpochMilliseconds(Math.trunc(${s.text} * 1000))`,
           ["invalid-throws"]
         );
       return none("fromUnixTime takes a number");

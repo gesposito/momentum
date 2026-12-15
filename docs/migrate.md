@@ -142,8 +142,14 @@ invalid DateTimes, whose checks (`isValid`) become try/catch around the place th
   reported but not rewritten.
 - Partial rewrites follow values through local constants, not through `let` or `var` variables,
   parameters, properties or return values.
-- Rewrites are exact, not minimal: `DateTime.fromMillis(ms).setZone(zone)` becomes two Temporal
-  calls where one would do. Run your formatter afterwards; long lines are left as they are.
+- Rewrites are exact, not minimal. A few shortcuts that keep every value and every throw are
+  taken: an epoch read off the Instant rather than through a zone, `Temporal.Now.instant()` for
+  the current time in milliseconds, and one call where a value moves to another zone
+  (`DateTime.fromMillis(ms).setZone(zone)` becomes
+  `Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zone)`). But a date-fns rewrite
+  that uses its argument twice converts it twice (`endOfMonth(d)` reads `d` for the date it
+  changes and again for the month's length), where a variable would do. Run your formatter afterwards; long lines are
+  left as they are.
 - Values that pass through code typed `any` are invisible to the type checker; the report flags
   where momentum values flow into such code, but cannot follow them further.
 - The current time (`DateTime.now()`, `dayjs()`, `startOfToday()`) becomes `Temporal.Now`, which reads the system
@@ -156,8 +162,10 @@ invalid DateTimes, whose checks (`isValid`) become try/catch around the place th
 Besides the property tests (`packages/migrate/test/migrateRules.test.js` against momentum,
 `packages/migrate/test/migrateDayjs.test.js` against Day.js, which `bun run test:dayjs-zones` repeats in
 ten system zones with unusual DST rules, `packages/migrate/test/migrateDateFns.test.js` against
-date-fns, which `bun run test:date-fns-zones` repeats the same way), `packages/migrate/test/migrate.test.js`
-runs the tool on the projects in
+date-fns, which `bun run test:date-fns-zones` repeats the same way; in each, the shortcuts are
+checked on random chains of calls against the text the rules write without them, value for value
+and throw for throw, with the clock stopped at a random nanosecond),
+`packages/migrate/test/migrate.test.js` runs the tool on the projects in
 `packages/migrate/test/fixtures/migrate`, Day.js and date-fns ones among them: the report, the
 rewritten files against reviewed outputs, the type check of the result, and the values each project
 computes before and after.

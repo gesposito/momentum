@@ -18,10 +18,12 @@ reads. date-fns is a library of functions over plain `Date`s, 246 of them, which
 system zone with `Date`'s local-time setters, so each call becomes a Temporal expression that
 takes and returns a `Date`: the argument is read as a `Temporal.ZonedDateTime` in the system zone
 (`Temporal.Instant.fromEpochMilliseconds(date.getTime()).toZonedDateTimeISO(Temporal.Now.timeZoneId())`),
-the work happens there, and a `Date` result is `new Date(result.epochMilliseconds)`. Nested calls
-(`endOfDay(addDays(date, 14))`) become one chain without the round trip, and a `parseISO` literal
-starts a chain in plain Temporal. A skipped or repeated wall-clock time resolves as date-fns's
-`Date` arithmetic does, so setters and the ends of units are `with(fields, { offset: "ignore" })`.
+the work happens there, and a `Date` result is `new Date(result.epochMilliseconds)`; a call that
+only needs the epoch (`getTime`, `differenceInHours`, `toDate`) reads it off the Instant, without
+the zone. Nested calls (`endOfDay(addDays(date, 14))`) become one chain without the round trip,
+and a `parseISO` literal starts a chain in plain Temporal. A skipped or repeated wall-clock time
+resolves as date-fns's `Date` arithmetic does, so setters and the ends of units are
+`with(fields, { offset: "ignore" })`.
 
 Every rewrite of a `Date` argument carries `invalid-throws`: date-fns passes an Invalid Date
 through as `Invalid Date` or `NaN`, Temporal throws, so a date-fns project accepts that one
@@ -116,39 +118,41 @@ and a `Date` out, on the runtime's native Temporal, with [mitata](https://github
 package. Ratios are date-fns's time over Temporal's, so above 1 the rewrite is faster; measured on
 an Apple M1 Max.
 
-| Case | Node 26.12 | Bun 1.4.3 |
+| Case | Node 26.15 | Bun 1.4.5 |
 | --- | --- | --- |
-| `parseISO("2017-05-15T09:24:15.123Z")` | 1.0× | 2.1× |
-| `parseISO("2017-05-15T09:24:15")` | 1.5× | 1.4× |
-| `getHours(d)` | 0.04× | 0.02× |
+| `parseISO("2017-05-15T09:24:15.123Z")` | 3.1× | 6.1× |
+| `parseISO("2017-05-15T09:24:15")` | 1.4× | 1.9× |
+| `getHours(d)` | 0.04× | 0.03× |
 | `getYear(d), getMonth(d), getDate(d), getHours(d)` | 0.04× | 0.04× |
 | `setHours(d, 3)` | 0.1× | 0.04× |
-| `addDays(d, 1)` | 0.1× | 0.04× |
-| `addMonths(d, 1)` | 0.2× | 0.1× |
-| `startOfDay(d)` | 0.1× | 0.05× |
+| `addDays(d, 1)` | 0.1× | 0.05× |
+| `addMonths(d, 1)` | 0.2× | 0.2× |
+| `startOfDay(d)` | 0.1× | 0.06× |
 | `endOfDay(d)` | 0.1× | 0.04× |
 | `startOfMonth(d)` | 0.1× | 0.2× |
-| `startOfWeek(d)` | 0.09× | 0.06× |
+| `startOfWeek(d)` | 0.09× | 0.07× |
 | `isAfter(e, d)` | 0.08× | 0.4× |
 | `isSameDay(d, e)` | 0.3× | 0.4× |
-| `differenceInHours(e, d)` | 0.1× | 0.5× |
+| `differenceInHours(e, d)` | 0.7× | 4.7× |
 | `differenceInCalendarDays(e, d)` | 0.4× | 0.8× |
-| `differenceInDays(e, d)` | 0.5× | 0.6× |
-| `getTime(d)` | 0.09× | 0.4× |
+| `differenceInDays(e, d)` | 0.5× | 0.7× |
+| `getTime(d)` | 0.5× | 3.1× |
 | `formatISO(d)` | 0.2× | 0.4× |
-| `format(d, "yyyy-MM-dd")` | 0.8× | 2.0× |
-| `format(d, "HH:mm")` | 0.5× | 0.8× |
+| `format(d, "yyyy-MM-dd")` | 0.9× | 2.1× |
+| `format(d, "HH:mm")` | 0.5× | 1.1× |
 | `startOfToday()` | 0.1× | 0.2× |
-| `isToday(d)` | 0.4× | 0.7× |
+| `isToday(d)` | 0.5× | 0.7× |
 
 date-fns's functions are thin wrappers over `Date`'s setters and getters, tens of nanoseconds
-each, while every rewrite starts by building a `Temporal.ZonedDateTime` from the `Date` (half a
-microsecond on Bun, a microsecond on Node) and ends by building a `Date` back, and the native
-getters recompute the wall clock on every read (the engine issue tracked in
-[docs/upstream.md](../../docs/upstream.md)), so a call that reads four fields pays four times. A
-migration from date-fns is not a speed-up in today's engines, apart from parsing ISO strings and,
-on Bun, the fixed date format: it is a change of model, and the `Date` round trip disappears
-where a chain of calls becomes one expression or the project switches to Temporal values.
+each, while a rewrite that works on the wall clock starts by building a `Temporal.ZonedDateTime`
+from the `Date` (a third of a microsecond on Bun, a microsecond on Node) and ends by building a
+`Date` back, and the native getters recompute the wall clock on every read (the engine issue
+tracked in [docs/upstream.md](../../docs/upstream.md)), so a call that reads four fields pays four
+times. A rewrite that needs only the epoch (`getTime`, `differenceInHours`) builds an Instant
+alone: faster than date-fns on Bun, close to it on Node. A migration from date-fns is not a
+speed-up in today's engines, apart from parsing ISO strings and, on Bun, the epoch and the fixed
+date format: it is a change of model, and the `Date` round trip disappears where a chain of calls
+becomes one expression or the project switches to Temporal values.
 
 ## License
 

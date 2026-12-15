@@ -6,7 +6,7 @@
 // disambiguation, so setter-like rewrites use `with(fields, { offset: "ignore" })`.
 // Exactness is checked against Day.js itself by packages/migrate/test/migrateDayjs.test.js.
 
-import type { Arg, ClassName, Context, Outcome, RuleKit } from "./rules.js";
+import type { Arg, ClassName, Context, Outcome, RuleKit, Shape } from "./rules.js";
 import type { DifferenceId } from "./differences.js";
 
 // Day.js's own parsing pattern for strings without an offset (src/constant.js)
@@ -64,7 +64,8 @@ const timeSteps: Readonly<Record<string, [string, number]>> = {
 };
 
 export function defineDayjsRules(kit: RuleKit) {
-  const { unsupported, rewrite, none, str, temporal } = kit;
+  const { unsupported, rewrite, none, str, temporal, shaped, zonedInstant, roundedNow } = kit;
+  const { epochOf, inZone } = kit;
   const owner: ClassName = "Dayjs";
 
   /** What plugins extended in the project change in the rewrite of `name`. */
@@ -144,28 +145,37 @@ export function defineDayjsRules(kit: RuleKit) {
     const [input, ...rest] = ctx.args;
     if (rest.length > 0)
       return none("parsing with a format, locale or strict mode has no Temporal counterpart");
-    if (input === undefined || input.value.kind === "undefined")
-      return rewrite(
-        `Temporal.Now.zonedDateTimeISO(${utc ? zone : ""}).round({ smallestUnit: ${str("millisecond", q)}, roundingMode: ${str("floor", q)} })`
-      );
+    if (input === undefined || input.value.kind === "undefined") {
+      const now = roundedNow(q, zone);
+      return shaped(rewrite(now.text), now.shape);
+    }
     const v = input.value;
-    const fromMillis = (ms: string) =>
-      `Temporal.Instant.fromEpochMilliseconds(${ms}).toZonedDateTimeISO(${zone})`;
+    const fromMillis = (ms: string, differences: DifferenceId[] = []) => {
+      const z = zonedInstant(`Temporal.Instant.fromEpochMilliseconds(${ms})`, zone);
+      return shaped(rewrite(z.text, differences), z.shape);
+    };
     if (v.kind === "number")
       return Number.isFinite(v.value) && Math.abs(v.value) <= 8.64e15
-        ? rewrite(fromMillis(String(Math.trunc(v.value))))
+        ? fromMillis(String(Math.trunc(v.value)))
         : none("Day.js makes an invalid date from this number; Temporal throws");
     if (v.kind === "dynamic" && v.type === "number")
-      return rewrite(fromMillis(input.text), ["fractional-amounts", "invalid-throws"]);
+      return fromMillis(input.text, ["fractional-amounts", "invalid-throws"]);
     if (v.kind === "dynamic" && v.type === "date")
-      return rewrite(fromMillis(`${input.text}.getTime()`), ["invalid-throws"]);
-    if (v.kind === "dynamic" && v.type === "Dayjs")
-      return utc
-        ? rewrite(`${input.text}.withTimeZone(${zone})`)
-        : rewrite(input.text, [], /^[\w$.]+(\(\))?$/.test(input.text) ? "member" : "expression");
+      return fromMillis(`${input.text}.getTime()`, ["invalid-throws"]);
+    if (v.kind === "dynamic" && v.type === "Dayjs") {
+      if (!utc)
+        return shaped(
+          rewrite(input.text, [], /^[\w$.]+(\(\))?$/.test(input.text) ? "member" : "expression"),
+          input.shape
+        );
+      const z = inZone(input.text, input.shape, zone);
+      return shaped(rewrite(z.text), z.shape);
+    }
     if (v.kind === "string") {
-      if (sameInstant(v.value))
-        return rewrite(`Temporal.Instant.from(${input.text}).toZonedDateTimeISO(${zone})`);
+      if (sameInstant(v.value)) {
+        const z = zonedInstant(`Temporal.Instant.from(${input.text})`, zone);
+        return shaped(rewrite(z.text), z.shape);
+      }
       if (sameWallClock(v.value))
         return rewrite(`Temporal.PlainDateTime.from(${input.text}).toZonedDateTime(${zone})`);
       return none("Day.js reads this string with Date's rules; Temporal only reads ISO 8601");
@@ -194,17 +204,16 @@ export function defineDayjsRules(kit: RuleKit) {
       const [s] = ctx.args;
       if (ctx.args.length !== 1 || s === undefined) return none("unix() takes one argument");
       const zone = "Temporal.Now.timeZoneId()";
+      const fromMillis = (ms: string, differences: DifferenceId[] = []) => {
+        const z = zonedInstant(`Temporal.Instant.fromEpochMilliseconds(${ms})`, zone);
+        return shaped(rewrite(z.text, differences), z.shape);
+      };
       if (s.value.kind === "number")
         return Number.isFinite(s.value.value) && Math.abs(s.value.value) <= 8.64e12
-          ? rewrite(
-              `Temporal.Instant.fromEpochMilliseconds(${Math.trunc(s.value.value * 1000)}).toZonedDateTimeISO(${zone})`
-            )
+          ? fromMillis(String(Math.trunc(s.value.value * 1000)))
           : none("Day.js makes an invalid date from this number; Temporal throws");
       if (s.value.kind === "dynamic" && s.value.type === "number")
-        return rewrite(
-          `Temporal.Instant.fromEpochMilliseconds(${s.text} * 1000).toZonedDateTimeISO(${zone})`,
-          ["fractional-amounts", "invalid-throws"]
-        );
+        return fromMillis(`${s.text} * 1000`, ["fractional-amounts", "invalid-throws"]);
       return none("unix() takes a number");
     }
   );
@@ -246,25 +255,22 @@ export function defineDayjsRules(kit: RuleKit) {
         return none("the zone must be a string");
       const v = input?.value;
       if (v === undefined) return none("dayjs.tz() needs a date");
+      const fromMillis = (ms: string, differences: DifferenceId[]) => {
+        const z = zonedInstant(`Temporal.Instant.fromEpochMilliseconds(${ms})`, zone.text);
+        return shaped(rewrite(z.text, differences), z.shape);
+      };
       if (v.kind === "number")
         return Number.isInteger(v.value) && Math.abs(v.value) <= 8.64e15
-          ? rewrite(
-              `Temporal.Instant.fromEpochMilliseconds(${input!.text}).toZonedDateTimeISO(${zone.text})`,
-              ["dayjs-tz"]
-            )
+          ? fromMillis(input!.text, ["dayjs-tz"])
           : none("Day.js makes an invalid date from this number; Temporal throws");
       if (v.kind === "dynamic" && v.type === "number")
-        return rewrite(
-          `Temporal.Instant.fromEpochMilliseconds(${input!.text}).toZonedDateTimeISO(${zone.text})`,
-          ["fractional-amounts", "invalid-throws", "dayjs-tz"]
-        );
-      if (v.kind === "dynamic" && v.type === "Dayjs")
-        return rewrite(`${input!.text}.withTimeZone(${zone.text})`, ["dayjs-tz"]);
+        return fromMillis(input!.text, ["fractional-amounts", "invalid-throws", "dayjs-tz"]);
+      if (v.kind === "dynamic" && v.type === "Dayjs") {
+        const z = inZone(input!.text, input!.shape, zone.text);
+        return shaped(rewrite(z.text, ["dayjs-tz"]), z.shape);
+      }
       if (v.kind === "dynamic" && v.type === "date")
-        return rewrite(
-          `Temporal.Instant.fromEpochMilliseconds(${input!.text}.getTime()).toZonedDateTimeISO(${zone.text})`,
-          ["invalid-throws", "dayjs-tz"]
-        );
+        return fromMillis(`${input!.text}.getTime()`, ["invalid-throws", "dayjs-tz"]);
       if (v.kind === "string") {
         if (!sameWallClock(v.value))
           return none("Day.js reads this string with Date's rules; Temporal only reads ISO 8601");
@@ -524,11 +530,13 @@ export function defineDayjsRules(kit: RuleKit) {
   // --- comparisons and differences
 
   /** The other value: a Dayjs (rewritten to a ZonedDateTime) or nothing (now). */
-  function other(ctx: Context): string | null {
+  /** The Day.js value a comparison or diff measures from: the argument, or now. */
+  function other(ctx: Context): { text: string; shape?: Shape } | null {
     const [that] = ctx.args;
-    if (that === undefined || that.value.kind === "undefined")
-      return `Temporal.Now.zonedDateTimeISO().round({ smallestUnit: ${str("millisecond", ctx.quote)}, roundingMode: ${str("floor", ctx.quote)} })`;
-    return that.value.kind === "dynamic" && that.value.type === "Dayjs" ? that.text : null;
+    if (that === undefined || that.value.kind === "undefined") return roundedNow(ctx.quote);
+    return that.value.kind === "dynamic" && that.value.type === "Dayjs"
+      ? { text: that.text, shape: that.shape }
+      : null;
   }
   for (const [name, operator] of [
     ["isBefore", "<"],
@@ -547,7 +555,7 @@ export function defineDayjsRules(kit: RuleKit) {
         if (unit === null) return none("the unit is not known statically");
         if (unit === "" || unit === "millisecond")
           return rewrite(
-            `Temporal.ZonedDateTime.compare(${ctx.recv}, ${t}) ${operator} 0`,
+            `Temporal.ZonedDateTime.compare(${ctx.recv}, ${t.text}) ${operator} 0`,
             [],
             "expression"
           );
@@ -559,12 +567,12 @@ export function defineDayjsRules(kit: RuleKit) {
         if (bound.kind !== "rewrite") return bound;
         return name === "isBefore"
           ? rewrite(
-              `Temporal.ZonedDateTime.compare(${bound.text}, ${t}) < 0`,
+              `Temporal.ZonedDateTime.compare(${bound.text}, ${t.text}) < 0`,
               bound.differences,
               "expression"
             )
           : rewrite(
-              `Temporal.ZonedDateTime.compare(${t}, ${bound.text}) < 0`,
+              `Temporal.ZonedDateTime.compare(${t.text}, ${bound.text}) < 0`,
               bound.differences,
               "expression"
             );
@@ -588,7 +596,7 @@ export function defineDayjsRules(kit: RuleKit) {
       const step = unit === "" ? 1 : timeSteps[unit]?.[1];
       if (step === undefined)
         return none("days, weeks, months and years are counted with Day.js's own rules");
-      const delta = `${ctx.recv}.epochMilliseconds - ${t}.epochMilliseconds`;
+      const delta = `${epochOf(ctx.recv, ctx.recvShape)} - ${epochOf(t.text, t.shape)}`;
       if (step === 1) return rewrite(delta, [], "expression");
       const ratio = `(${delta}) / ${step}`;
       return rewrite(
@@ -603,17 +611,17 @@ export function defineDayjsRules(kit: RuleKit) {
 
   method(owner, "valueOf", "`.epochMilliseconds` (exact)", (ctx) =>
     ctx.args.length === 0
-      ? rewrite(`${ctx.recv}.epochMilliseconds`)
+      ? rewrite(epochOf(ctx.recv, ctx.recvShape))
       : none("valueOf() takes no arguments")
   );
   method(owner, "unix", "`Math.floor(x.epochMilliseconds / 1000)` (exact)", (ctx) =>
     ctx.args.length === 0
-      ? rewrite(`Math.floor(${ctx.recv}.epochMilliseconds / 1000)`)
+      ? rewrite(`Math.floor(${epochOf(ctx.recv, ctx.recvShape)} / 1000)`)
       : none("unix() takes no arguments")
   );
   method(owner, "toDate", "`new Date(x.epochMilliseconds)` (exact)", (ctx) =>
     ctx.args.length === 0
-      ? rewrite(`new Date(${ctx.recv}.epochMilliseconds)`, [], "expression")
+      ? rewrite(`new Date(${epochOf(ctx.recv, ctx.recvShape)})`, [], "expression")
       : none("toDate() takes no arguments")
   );
   for (const name of ["toISOString", "toJSON"])
@@ -624,7 +632,7 @@ export function defineDayjsRules(kit: RuleKit) {
     );
   method(owner, "toString", "`new Date(x.epochMilliseconds).toUTCString()` (exact)", (ctx) =>
     ctx.args.length === 0
-      ? rewrite(`new Date(${ctx.recv}.epochMilliseconds).toUTCString()`)
+      ? rewrite(`new Date(${epochOf(ctx.recv, ctx.recvShape)}).toUTCString()`)
       : none("toString() takes no arguments")
   );
   method(
@@ -680,14 +688,20 @@ export function defineDayjsRules(kit: RuleKit) {
 
   // --- plugins: utc and timezone
 
+  /** The receiver in another zone. */
+  function moved(ctx: Context, zone: string, differences: DifferenceId[] = []): Outcome {
+    const z = inZone(ctx.recv, ctx.recvShape, zone);
+    return shaped(rewrite(z.text, differences), z.shape);
+  }
+
   method(owner, "utc", '`.withTimeZone("UTC")` (utc plugin)', (ctx) =>
     ctx.args.length === 0
-      ? rewrite(`${ctx.recv}.withTimeZone(${str("UTC", ctx.quote)})`)
+      ? moved(ctx, str("UTC", ctx.quote))
       : none("keeping the local time has no single Temporal method")
   );
   method(owner, "local", "`.withTimeZone(Temporal.Now.timeZoneId())` (utc plugin)", (ctx) =>
     ctx.args.length === 0
-      ? rewrite(`${ctx.recv}.withTimeZone(Temporal.Now.timeZoneId())`)
+      ? moved(ctx, "Temporal.Now.timeZoneId()")
       : none("local() takes no arguments")
   );
   method(
@@ -714,7 +728,7 @@ export function defineDayjsRules(kit: RuleKit) {
       );
     return zone.value.kind === "string" ||
       (zone.value.kind === "dynamic" && zone.value.type === "string")
-      ? rewrite(`${ctx.recv}.withTimeZone(${zone.text})`, ["dayjs-tz"])
+      ? moved(ctx, zone.text, ["dayjs-tz"])
       : none("the zone must be a string");
   });
   unsupported(

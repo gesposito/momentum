@@ -49,7 +49,18 @@ export interface Arg {
    * before it is turned back into a Date, so that nested calls compose without the round trip.
    */
   zoned?: string;
+  /** When the argument is itself rewritten: how its ZonedDateTime was made (see Shape). */
+  shape?: Shape;
 }
+
+/**
+ * How a rewrite's ZonedDateTime (its `zoned` when it yields a Date, else its text) was made, when
+ * a shortcut can read it more simply (`epochOf`, `inZone`). `instant`: it is
+ * `${instant}.toZonedDateTimeISO(zone)`, `moved`: `${moved}.withTimeZone(zone)` for a
+ * ZonedDateTime, both for a zone that cannot throw (`safeZone`); `now`: the current time floored to
+ * the millisecond, `Temporal.Now.zonedDateTimeISO(zone?).round(${now})`.
+ */
+export type Shape = { instant: string } | { moved: string } | { now: string };
 
 /** Facts about the whole project that decide whether some rewrites are exact. */
 export interface Facts {
@@ -67,6 +78,8 @@ export interface Context {
   quote: '"' | "'";
   /** The units a Duration receiver is known to have, when it was just built from literals. */
   receiverUnits?: readonly string[];
+  /** When the receiver is itself rewritten: how its ZonedDateTime was made (see Shape). */
+  recvShape?: Shape;
 }
 
 /** "member": can be followed by `.x` as is; "expression": needs parentheses there. */
@@ -80,6 +93,7 @@ export type Outcome =
       precedence: Precedence;
       /** For a rewrite that yields a Date: the ZonedDateTime it is made from (see Arg.zoned). */
       zoned?: string;
+      shape?: Shape;
     }
   | { kind: "none"; reason: string };
 
@@ -119,6 +133,93 @@ function objectText(entries: readonly (readonly [string, string])[]): string {
 /** Wraps an argument in parentheses unless it can be followed by `.x` as written. */
 function asReceiver(text: string): string {
   return /^[\w$.]+(\(\))?$/.test(text) ? text : `(${text})`;
+}
+
+// --- shortcuts: simpler text for the same value and the same throws
+
+const systemZone = "Temporal.Now.timeZoneId()";
+let shortcuts = true;
+
+/**
+ * Computes rewrites without the shortcuts, as the rules wrote them before: the text that the
+ * tests compare the shortcuts with, value for value and throw for throw.
+ */
+export function withoutShortcuts<T>(compute: () => T): T {
+  const before = shortcuts;
+  shortcuts = false;
+  try {
+    return compute();
+  } finally {
+    shortcuts = before;
+  }
+}
+
+/** Whether evaluating a zone text cannot throw: the system zone, or a literal Temporal accepts. */
+function safeZone(zone: string): boolean {
+  if (!shortcuts) return false;
+  if (zone === systemZone) return true;
+  const literal = /^(["'])([^"'\\]*)\1$/.exec(zone);
+  if (literal === null) return false;
+  try {
+    temporal().Instant.fromEpochMilliseconds(0).toZonedDateTimeISO(literal[2]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A rewrite with its shape, when it has one. */
+const shaped = (o: Outcome, shape: Shape | undefined): Outcome =>
+  o.kind === "rewrite" && shape !== undefined ? { ...o, shape } : o;
+
+/** `instant.toZonedDateTimeISO(zone)`, with its shape when the zone cannot throw. */
+function zonedInstant(instant: string, zone: string): { text: string; shape?: Shape } {
+  const text = `${instant}.toZonedDateTimeISO(${zone})`;
+  return safeZone(zone) ? { text, shape: { instant } } : { text };
+}
+
+/** The current time floored to the millisecond, in the system zone or the literal one given. */
+function roundedNow(quote: string, zone = systemZone): { text: string; shape?: Shape } {
+  const options = `{ smallestUnit: ${str("millisecond", quote)}, roundingMode: ${str("floor", quote)} }`;
+  const text = `Temporal.Now.zonedDateTimeISO(${zone === systemZone ? "" : zone}).round(${options})`;
+  return safeZone(zone) ? { text, shape: { now: options } } : { text };
+}
+
+/**
+ * `zdt.epochMilliseconds`, read off what zdt was made from: an Instant has the same epoch in
+ * every zone, and flooring the wall clock to the millisecond floors the epoch (offsets are whole
+ * seconds), which is what `epochMilliseconds` does to the clock's nanoseconds. For the current
+ * time, as for the rewrites of `now` themselves, the clock reads a time from a day inside
+ * Temporal's range: on the first day, `round` throws west of UTC.
+ */
+function epochOf(zdt: string, shape: Shape | undefined): string {
+  if (shape === undefined) return `${zdt}.epochMilliseconds`;
+  if ("instant" in shape) return `${shape.instant}.epochMilliseconds`;
+  if ("moved" in shape) return `${shape.moved}.epochMilliseconds`;
+  return "Temporal.Now.instant().epochMilliseconds";
+}
+
+/**
+ * `zdt.withTimeZone(zone)`, made in that zone directly when zdt only put an Instant or another
+ * ZonedDateTime in a zone that cannot throw. The current time moves only to a zone that cannot
+ * throw either: `Temporal.Now.zonedDateTimeISO(undefined)` is the system zone, where
+ * `withTimeZone(undefined)` throws.
+ */
+function inZone(
+  zdt: string,
+  shape: Shape | undefined,
+  zone: string
+): { text: string; shape?: Shape } {
+  if (shape !== undefined && "instant" in shape) return zonedInstant(shape.instant, zone);
+  const safe = safeZone(zone);
+  if (shape !== undefined && "now" in shape && safe)
+    return {
+      text: `Temporal.Now.zonedDateTimeISO(${zone === systemZone ? "" : zone}).round(${shape.now})`,
+      shape,
+    };
+  const from = shape !== undefined && "moved" in shape ? shape.moved : zdt;
+  const text = `${from}.withTimeZone(${zone})`;
+  return safe ? { text, shape: { moved: from } } : { text };
 }
 
 // --- Luxon's units
@@ -442,17 +543,17 @@ unsupported(
 // DateTime methods
 for (const name of ["toMillis", "valueOf"])
   method("DateTime", name, "`.epochMilliseconds` (exact)", (ctx) =>
-    noArgs(ctx, () => rewrite(`${ctx.recv}.epochMilliseconds`))
+    noArgs(ctx, () => rewrite(epochOf(ctx.recv, ctx.recvShape)))
   );
 method("DateTime", "toSeconds", "`x.epochMilliseconds / 1000` (exact)", (ctx) =>
-  noArgs(ctx, () => rewrite(`${ctx.recv}.epochMilliseconds / 1000`, [], "expression"))
+  noArgs(ctx, () => rewrite(`${epochOf(ctx.recv, ctx.recvShape)} / 1000`, [], "expression"))
 );
 method("DateTime", "toUnixInteger", "`Math.floor(x.epochMilliseconds / 1000)` (exact)", (ctx) =>
-  noArgs(ctx, () => rewrite(`Math.floor(${ctx.recv}.epochMilliseconds / 1000)`))
+  noArgs(ctx, () => rewrite(`Math.floor(${epochOf(ctx.recv, ctx.recvShape)} / 1000)`))
 );
 for (const name of ["toJSDate", "toBSON"])
   method("DateTime", name, "`new Date(x.epochMilliseconds)` (exact)", (ctx) =>
-    noArgs(ctx, () => rewrite(`new Date(${ctx.recv}.epochMilliseconds)`))
+    noArgs(ctx, () => rewrite(`new Date(${epochOf(ctx.recv, ctx.recvShape)})`))
   );
 method("DateTime", "toISODate", "`.toPlainDate().toString()` (exact)", (ctx) =>
   noArgs(ctx, () => rewrite(`${ctx.recv}.toPlainDate().toString()`))
@@ -543,7 +644,10 @@ method(
   }
 );
 method("DateTime", "toUTC", '`.withTimeZone("UTC")` (exact)', (ctx) =>
-  noArgs(ctx, () => rewrite(`${ctx.recv}.withTimeZone(${str("UTC", ctx.quote)})`))
+  noArgs(ctx, () => {
+    const z = inZone(ctx.recv, ctx.recvShape, str("UTC", ctx.quote));
+    return shaped(rewrite(z.text), z.shape);
+  })
 );
 method(
   "DateTime",
@@ -552,7 +656,9 @@ method(
   (ctx) =>
     noArgs(ctx, () => {
       const zone = defaultZone(ctx.facts);
-      return "none" in zone ? none(zone.none) : rewrite(`${ctx.recv}.withTimeZone(${zone.text})`);
+      if ("none" in zone) return none(zone.none);
+      const z = inZone(ctx.recv, ctx.recvShape, zone.text);
+      return shaped(rewrite(z.text), z.shape);
     })
 );
 method(
@@ -568,9 +674,9 @@ method(
     )
       return none("keepLocalTime has no single Temporal method");
     const piece = zonePiece(zone, ctx);
-    return "none" in piece
-      ? none(piece.none)
-      : rewrite(`${ctx.recv}.withTimeZone(${piece.text})`, piece.differences);
+    if ("none" in piece) return none(piece.none);
+    const z = inZone(ctx.recv, ctx.recvShape, piece.text);
+    return shaped(rewrite(z.text, piece.differences), z.shape);
   }
 );
 for (const [name, native] of [
@@ -816,10 +922,8 @@ function now(ctx: Context): Outcome {
     return none("the project sets Settings.now, which Temporal.Now ignores");
   const zone = defaultZone(ctx.facts);
   if ("none" in zone) return none(zone.none);
-  const q = ctx.quote;
-  return rewrite(
-    `Temporal.Now.zonedDateTimeISO().round({ smallestUnit: ${str("millisecond", q)}, roundingMode: ${str("floor", q)} })`
-  );
+  const z = roundedNow(ctx.quote);
+  return shaped(rewrite(z.text), z.shape);
 }
 staticCall(
   "DateTime",
@@ -882,10 +986,8 @@ staticCall(
     // momentum also needs the local time inside Date's range: the outermost day is "invalid" there
     if (!(isInt(ms.value) && Math.abs(ms.value.value) <= 8.64e15 - 864e5))
       diffs.push("invalid-throws");
-    return rewrite(
-      `Temporal.Instant.fromEpochMilliseconds(${ms.text}).toZonedDateTimeISO(${zone.text})`,
-      diffs
-    );
+    const z = zonedInstant(`Temporal.Instant.fromEpochMilliseconds(${ms.text})`, zone.text);
+    return shaped(rewrite(z.text, diffs), z.shape);
   }
 );
 staticCall(
@@ -900,10 +1002,11 @@ staticCall(
     const diffs = [...zone.differences];
     if (!(isInt(s.value) && Math.abs(s.value.value) <= 8.64e12 - 86400))
       diffs.push("invalid-throws");
-    return rewrite(
-      `Temporal.Instant.fromEpochMilliseconds(${asReceiver(s.text)} * 1000).toZonedDateTimeISO(${zone.text})`,
-      diffs
+    const z = zonedInstant(
+      `Temporal.Instant.fromEpochMilliseconds(${asReceiver(s.text)} * 1000)`,
+      zone.text
     );
+    return shaped(rewrite(z.text, diffs), z.shape);
   }
 );
 staticCall(
@@ -915,10 +1018,8 @@ staticCall(
     if (date === undefined || ctx.args.length > 2) return none("arguments are not supported");
     const zone = optionsZone(opts, ctx);
     if ("none" in zone) return none(zone.none);
-    return rewrite(
-      `${asReceiver(date.text)}.toTemporalInstant().toZonedDateTimeISO(${zone.text})`,
-      [...zone.differences, "invalid-throws"]
-    );
+    const z = zonedInstant(`${asReceiver(date.text)}.toTemporalInstant()`, zone.text);
+    return shaped(rewrite(z.text, [...zone.differences, "invalid-throws"]), z.shape);
   }
 );
 staticCall(
@@ -931,11 +1032,8 @@ staticCall(
     const zone = optionsZone(opts, ctx);
     if ("none" in zone) return none(zone.none);
     if (text.value.kind === "string") return fromIsoLiteral(text.value.value, text.text, zone);
-    return rewrite(`Temporal.Instant.from(${text.text}).toZonedDateTimeISO(${zone.text})`, [
-      ...zone.differences,
-      "iso-grammar",
-      "invalid-throws",
-    ]);
+    const z = zonedInstant(`Temporal.Instant.from(${text.text})`, zone.text);
+    return shaped(rewrite(z.text, [...zone.differences, "iso-grammar", "invalid-throws"]), z.shape);
   }
 );
 function fromIsoLiteral(
@@ -952,10 +1050,12 @@ function fromIsoLiteral(
   } catch {
     // no offset: a wall-clock time, read in the zone
   }
-  if (instant !== undefined)
-    return instant.epochMilliseconds === reference.toMillis()
-      ? rewrite(`Temporal.Instant.from(${text}).toZonedDateTimeISO(${zone.text})`, zone.differences)
-      : none("Temporal reads this string as another instant");
+  if (instant !== undefined) {
+    if (instant.epochMilliseconds !== reference.toMillis())
+      return none("Temporal reads this string as another instant");
+    const zoned = zonedInstant(`Temporal.Instant.from(${text})`, zone.text);
+    return shaped(rewrite(zoned.text, zone.differences), zoned.shape);
+  }
   const dateOnly = /^[+-]?\d{4,6}-\d{2}-\d{2}$/.test(value);
   let pdt: any;
   try {
@@ -1023,7 +1123,8 @@ staticCall("DateTime", "fromInstant", "`instant.toZonedDateTimeISO(zone)` (exact
   if (instant === undefined || ctx.args.length > 2) return none("arguments are not supported");
   const zone = optionsZone(opts, ctx);
   if ("none" in zone) return none(zone.none);
-  return rewrite(`${asReceiver(instant.text)}.toZonedDateTimeISO(${zone.text})`, zone.differences);
+  const z = zonedInstant(asReceiver(instant.text), zone.text);
+  return shaped(rewrite(z.text, zone.differences), z.shape);
 });
 staticCall("DateTime", "isDateTime", "`x instanceof Temporal.ZonedDateTime` (exact)", (ctx) =>
   ctx.args.length === 1
@@ -1237,6 +1338,11 @@ unsupported(
 /** What migrate/dayjs.ts registers its rules with. */
 export interface RuleKit {
   method: typeof method;
+  shaped: typeof shaped;
+  zonedInstant: typeof zonedInstant;
+  roundedNow: typeof roundedNow;
+  epochOf: typeof epochOf;
+  inZone: typeof inZone;
   staticCall: typeof staticCall;
   unsupported: typeof unsupported;
   rewrite: typeof rewrite;
@@ -1244,8 +1350,22 @@ export interface RuleKit {
   str: typeof str;
   temporal: typeof temporal;
 }
-defineDayjsRules({ method, staticCall, unsupported, rewrite, none, str, temporal });
-defineDateFnsRules({ method, staticCall, unsupported, rewrite, none, str, temporal });
+const kit: RuleKit = {
+  method,
+  staticCall,
+  unsupported,
+  rewrite,
+  none,
+  str,
+  temporal,
+  shaped,
+  zonedInstant,
+  roundedNow,
+  epochOf,
+  inZone,
+};
+defineDayjsRules(kit);
+defineDateFnsRules(kit);
 
 /** Classes without native counterparts: every use of them is "none". */
 export const classNotes: Readonly<Partial<Record<ClassName, string>>> = {
@@ -1290,22 +1410,32 @@ export function memberOutcome(
 // --- implicit conversions and operators
 
 /** valueOf: `a - b`, `+a`, `a + 1`, `Number(a)`, `new Date(a)`, comparisons with numbers. */
-export function valueOfOutcome(owner: ClassName, recv: string, quote: '"' | "'"): Outcome {
-  if (owner === "DateTime" || owner === "Dayjs") return rewrite(`${recv}.epochMilliseconds`);
+export function valueOfOutcome(
+  owner: ClassName,
+  recv: string,
+  quote: '"' | "'",
+  shape?: Shape
+): Outcome {
+  if (owner === "DateTime" || owner === "Dayjs") return rewrite(epochOf(recv, shape));
   if (owner === "Duration")
     return rewrite(`${recv}.total(${str("millisecond", quote)})`, ["duration-calendar-units"]);
   return none(classNotes[owner] ?? "no native counterpart");
 }
 
 /** toString: template literals and String(x). */
-export function toStringOutcome(owner: ClassName, recv: string, quote: '"' | "'"): Outcome {
+export function toStringOutcome(
+  owner: ClassName,
+  recv: string,
+  quote: '"' | "'",
+  shape?: Shape
+): Outcome {
   if (owner === "DateTime")
     return rewrite(
       `${recv}.toString({ fractionalSecondDigits: 3, timeZoneName: ${str("never", quote)} })`,
       ["iso-format"]
     );
   if (owner === "Duration") return rewrite(`${recv}.toString()`, ["negative-duration-iso"]);
-  if (owner === "Dayjs") return rewrite(`new Date(${recv}.epochMilliseconds).toUTCString()`);
+  if (owner === "Dayjs") return rewrite(`new Date(${epochOf(recv, shape)}).toUTCString()`);
   return none(classNotes[owner] ?? "no native counterpart");
 }
 

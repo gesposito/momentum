@@ -44,12 +44,7 @@ const cases: [string, () => unknown, () => unknown][] = [
   [
     'parseISO("2017-05-15T09:24:15.123Z")',
     () => parseISO("2017-05-15T09:24:15.123Z"),
-    () =>
-      new Date(
-        Temporal.Instant.from("2017-05-15T09:24:15.123Z").toZonedDateTimeISO(
-          Temporal.Now.timeZoneId()
-        ).epochMilliseconds
-      ),
+    () => new Date(Temporal.Instant.from("2017-05-15T09:24:15.123Z").epochMilliseconds),
   ],
   [
     'parseISO("2017-05-15T09:24:15")',
@@ -200,12 +195,8 @@ const cases: [string, () => unknown, () => unknown][] = [
     () => differenceInHours(e, d),
     () =>
       Math.trunc(
-        (Temporal.Instant.fromEpochMilliseconds(e.getTime()).toZonedDateTimeISO(
-          Temporal.Now.timeZoneId()
-        ).epochMilliseconds -
-          Temporal.Instant.fromEpochMilliseconds(d.getTime()).toZonedDateTimeISO(
-            Temporal.Now.timeZoneId()
-          ).epochMilliseconds) /
+        (Temporal.Instant.fromEpochMilliseconds(e.getTime()).epochMilliseconds -
+          Temporal.Instant.fromEpochMilliseconds(d.getTime()).epochMilliseconds) /
           3600000
       ) || 0,
   ],
@@ -238,10 +229,7 @@ const cases: [string, () => unknown, () => unknown][] = [
   [
     "getTime(d)",
     () => getTime(d),
-    () =>
-      Temporal.Instant.fromEpochMilliseconds(d.getTime()).toZonedDateTimeISO(
-        Temporal.Now.timeZoneId()
-      ).epochMilliseconds,
+    () => Temporal.Instant.fromEpochMilliseconds(d.getTime()).epochMilliseconds,
   ],
   [
     "formatISO(d)",

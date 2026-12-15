@@ -1,8 +1,8 @@
 // Runs the Day.js exactness properties (the "agree with Day.js" tests of
-// packages/migrate/test/migrateDayjs.test.js) with the system zone set to zones whose rules New York's
-// cannot reach: DST changes at midnight, 30-minute and negative DST, quarter-hour offsets, the
-// southern hemisphere and UTC. Day.js's local values follow the system zone, so each zone is a
-// Jest run of its own.
+// packages/migrate/test/migrateDayjs.test.js, and its shortcut properties) with the system zone
+// set to zones whose rules New York's cannot reach: DST changes at midnight, 30-minute and
+// negative DST, quarter-hour offsets, the southern hemisphere and UTC. Day.js's local values
+// follow the system zone, so each zone is a Jest run of its own.
 //
 //   bun run test:dayjs-zones                   every zone below
 //   bun run test:dayjs-zones Asia/Kathmandu    the zones given
@@ -33,7 +33,7 @@ for (const zone of zones) {
       "node_modules/.bin/jest",
       "packages/migrate/test/migrateDayjs.test.js",
       "-t",
-      "agree with Day.js",
+      "agree with Day.js|the shortcuts keep",
     ],
     {
       cwd: root,

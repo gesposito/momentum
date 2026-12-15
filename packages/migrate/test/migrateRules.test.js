@@ -7,8 +7,16 @@
 
 import { DateTime, Duration, Info, Settings } from "../../luxon/src/momentum";
 import { fc, nearTransition } from "../../luxon/test/momentum/fastCheck";
-import { allRules, classNotes, compareOutcome, findRule, valueOfOutcome } from "../src/rules";
+import {
+  allRules,
+  classNotes,
+  compareOutcome,
+  findRule,
+  valueOfOutcome,
+  withoutShortcuts,
+} from "../src/rules";
 import { differenceIds } from "../src/differences";
+import { clock, sameAsPlain } from "./shortcuts";
 
 const T = globalThis.Temporal;
 
@@ -353,6 +361,159 @@ describe("exact DateTime factories agree with momentum", () => {
         );
         same(DateTime.fromZonedDateTime(zdt), evaluate(fromZoned, zdt));
       })
+    );
+  });
+});
+
+describe("the shortcuts keep every value and every throw", () => {
+  // a chain: a factory (or a plain receiver `r`), moves to other zones, then a reading; its
+  // rewrite with the shortcuts is evaluated against the one without, with the same variables
+  const dynamic = (text, type) => ({ text, value: { kind: "dynamic", type } });
+  const literalZones = ["UTC", "utc", "local", "America/New_York", "Asia/Kathmandu", "UTC+3"];
+  const options = fc.oneof(
+    fc.constant([]),
+    fc.constantFrom(...literalZones).map((zone) => [literal({ zone })]),
+    fc.constant([
+      { text: "{ zone }", value: { kind: "object", props: { zone: dynamic("zone", "string") } } },
+    ])
+  );
+  const start = fc.oneof(
+    fc.constant(null),
+    fc.constant(["now", []]),
+    fc
+      .tuple(fc.integer({ min: -8.64e15 + 2 * DAY, max: 8.64e15 - 2 * DAY }), options)
+      .map(([ms, o]) => ["fromMillis", [literal(ms), ...o]]),
+    options.map((o) => ["fromMillis", [dynamic("n", "number"), ...o]]),
+    options.map((o) => ["fromSeconds", [dynamic("n", "number"), ...o]]),
+    options.map((o) => ["fromISO", [dynamic("s", "string"), ...o]]),
+    options.map((o) => ["fromJSDate", [dynamic("d", "date"), ...o]]),
+    options.map((o) => ["fromInstant", [dynamic("i", "object"), ...o]])
+  );
+  const move = fc.oneof(
+    fc.constant(["toUTC", []]),
+    fc.constant(["toLocal", []]),
+    fc.constantFrom(...literalZones).map((zone) => ["setZone", [literal(zone)]]),
+    fc.constant(["setZone", [dynamic("zone", "string")]])
+  );
+  const end = fc.constantFrom(
+    null,
+    "toMillis",
+    "valueOf",
+    "toSeconds",
+    "toUnixInteger",
+    "toJSDate",
+    "toBSON",
+    "hour",
+    "+"
+  );
+  const chain = fc.tuple(start, fc.array(move, { maxLength: 3 }), end);
+
+  function compose([first, moves, last]) {
+    let o = first
+      ? findRule("DateTime", true, first[0], "call").apply(ctx(first[1]))
+      : { kind: "rewrite", text: "r", differences: [], precedence: "member" };
+    const next = (rewritten, then) => {
+      if (rewritten.kind !== "rewrite") return rewritten;
+      const recv = rewritten.precedence === "expression" ? `(${rewritten.text})` : rewritten.text;
+      const out = then(recv, rewritten.shape);
+      return out.kind === "rewrite"
+        ? { ...out, differences: [...new Set([...rewritten.differences, ...out.differences])] }
+        : out;
+    };
+    for (const [name, args] of moves)
+      o = next(o, (recv, recvShape) =>
+        findRule("DateTime", false, name, "call").apply(ctx(args, { recv, recvShape }))
+      );
+    if (last === "+") return next(o, (recv, shape) => valueOfOutcome("DateTime", recv, '"', shape));
+    if (last === "hour")
+      return next(o, (recv, recvShape) =>
+        findRule("DateTime", false, "hour", "get").apply(ctx([], { recv, recvShape }))
+      );
+    if (last !== null)
+      return next(o, (recv, recvShape) =>
+        findRule("DateTime", false, last, "call").apply(ctx([], { recv, recvShape }))
+      );
+    return o;
+  }
+
+  const variables = fc.record({
+    r: instantAndZone.map(([ts, z]) =>
+      T.Instant.fromEpochMilliseconds(ts).toZonedDateTimeISO(temporalZone(z))
+    ),
+    n: fc.oneof(
+      fc.integer({ min: -8.64e15, max: 8.64e15 }),
+      fc.integer({ min: -8.64e12, max: 8.64e12 }),
+      fc.double(),
+      fc.constantFrom(NaN, Infinity, 8.64e15 + 1)
+    ),
+    s: fc.oneof(
+      validInstant.map((ms) => new Date(ms).toISOString()),
+      fc.constantFrom("2017-05-15", "not a date")
+    ),
+    d: fc.oneof(
+      validInstant.map((ms) => new Date(ms)),
+      fc.constant(new Date(NaN))
+    ),
+    i: validInstant.map((ms) => T.Instant.fromEpochMilliseconds(ms)),
+    zone: fc.constantFrom("UTC", "America/New_York", "Asia/Kathmandu", "+05:30", "Mars/Olympus"),
+  });
+  // undefined too, where withTimeZone throws but Temporal.Now.zonedDateTimeISO takes the system zone
+  const withUndefined = variables.chain((v) =>
+    fc.constantFrom(v.zone, undefined).map((zone) => ({ ...v, zone }))
+  );
+
+  test("chains of factories, zone moves and readings", () => {
+    fc.assert(
+      fc.property(chain, withUndefined, clock, (c, vars, ns) => {
+        const short = compose(c);
+        const plain = withoutShortcuts(() => compose(c));
+        if (plain.kind === "none") expect(short.kind).toBe("none");
+        else sameAsPlain(short, plain, vars, ns);
+      })
+    );
+  });
+
+  test("the texts they write", () => {
+    const text = (c) => compose(c).text;
+    expect(
+      text([["fromMillis", [literal(0)]], [["setZone", [literal("Europe/Rome")]]], null])
+    ).toBe('Temporal.Instant.fromEpochMilliseconds(0).toZonedDateTimeISO("Europe/Rome")');
+    expect(text([["fromISO", [dynamic("s", "string")]], [], "toMillis"])).toBe(
+      "Temporal.Instant.from(s).epochMilliseconds"
+    );
+    expect(text([["now", []], [], "toMillis"])).toBe("Temporal.Now.instant().epochMilliseconds");
+    expect(text([["now", []], [["toUTC", []]], null])).toBe(
+      'Temporal.Now.zonedDateTimeISO("UTC").round({ smallestUnit: "millisecond", roundingMode: "floor" })'
+    );
+    expect(
+      text([
+        null,
+        [
+          ["toUTC", []],
+          ["setZone", [literal("Asia/Tokyo")]],
+        ],
+        "valueOf",
+      ])
+    ).toBe("r.epochMilliseconds");
+    // a zone that may throw keeps its step
+    expect(
+      text([
+        [
+          "fromMillis",
+          [
+            literal(0),
+            {
+              text: "{ zone }",
+              value: { kind: "object", props: { zone: dynamic("zone", "string") } },
+            },
+          ],
+        ],
+        [],
+        "toMillis",
+      ])
+    ).toBe("Temporal.Instant.fromEpochMilliseconds(0).toZonedDateTimeISO(zone).epochMilliseconds");
+    expect(text([["now", []], [["setZone", [dynamic("zone", "string")]]], null])).toBe(
+      'Temporal.Now.zonedDateTimeISO().round({ smallestUnit: "millisecond", roundingMode: "floor" }).withTimeZone(zone)'
     );
   });
 });

@@ -3,7 +3,7 @@
 
 import { SyntaxKind, type Node } from "typescript/unstable/ast";
 import type { FileInfo, Renderer, Use } from "./analyze.js";
-import type { Outcome } from "./rules.js";
+import type { Outcome, Shape } from "./rules.js";
 
 const assignments = new Set<number>([
   SyntaxKind.EqualsToken,
@@ -121,35 +121,56 @@ export function renderFile(file: FileInfo, uses: readonly Use[], whole: boolean)
   };
   const paren = (node: Node, t: string) => (precedence.get(node) === "expression" ? `(${t})` : t);
 
-  const zonedOf = (n: Node): string | undefined => {
+  // each rewrite computed once: a rule reads its receiver's and arguments' outcomes as well
+  const outcomes = new Map<Node, Outcome>();
+  const outcomeOf = (n: Node): Outcome | undefined => {
     const use = primary.get(n);
     if (use === undefined) return undefined;
-    const o = use.compute(renderer);
-    return o.kind === "rewrite" ? o.zoned : undefined;
+    let o = outcomes.get(n);
+    if (o === undefined) {
+      o = use.compute(renderer);
+      outcomes.set(n, o);
+    }
+    return o;
   };
+  const zonedOf = (n: Node): string | undefined => {
+    const o = outcomeOf(n);
+    return o?.kind === "rewrite" ? o.zoned : undefined;
+  };
+  const ownShape = (n: Node): Shape | undefined => {
+    const o = outcomeOf(n);
+    return o?.kind === "rewrite" ? o.shape : undefined;
+  };
+  // a wrapper (valueOf, toString) turns the value into something else
+  const shapeOf = (n: Node) => (wrappers.has(n) ? undefined : ownShape(n));
   const renderer: Renderer = {
     text: (n) => render(n),
     operand: (n) => paren(n, render(n)),
     zonedOf,
+    shapeOf,
   };
 
   function render(node: Node): string {
     let out = inner(node);
+    let shape = wrappers.has(node) ? ownShape(node) : undefined;
     for (const w of wrappers.get(node) ?? []) {
       const current = out;
+      const currentShape = shape;
       const o = w.compute({
         text: (n) => (n === node ? current : render(n)),
         operand: (n) => (n === node ? paren(node, current) : renderer.operand(n)),
         zonedOf,
+        shapeOf: (n) => (n === node ? currentShape : shapeOf(n)),
       });
       out = settle(node, o, w.snippet);
+      shape = undefined;
     }
     return out;
   }
 
   function inner(node: Node): string {
-    const use = primary.get(node);
-    if (use !== undefined) return settle(node, use.compute(renderer), use.snippet);
+    const o = outcomeOf(node);
+    if (o !== undefined) return settle(node, o, primary.get(node)!.snippet);
     if (!marked.has(node)) return text.slice(node.getStart(sf), node.end);
     const isFile = node.kind === SyntaxKind.SourceFile;
     let cursor = isFile ? 0 : node.getStart(sf);

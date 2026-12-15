@@ -15,8 +15,15 @@ import {
   transitions,
   wallClockNearTransition,
 } from "../../luxon/test/momentum/fastCheck";
-import { compareOutcome, findRule, toStringOutcome, valueOfOutcome } from "../src/rules";
+import {
+  compareOutcome,
+  findRule,
+  toStringOutcome,
+  valueOfOutcome,
+  withoutShortcuts,
+} from "../src/rules";
 import { differenceIds } from "../src/differences";
+import { clock, sameAsPlain } from "./shortcuts";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -434,6 +441,150 @@ describe("exact plugin methods agree with Day.js", () => {
   test("dayjs.tz.guess()", () => {
     expect(evaluate(exact(rule("guess", false, "DayjsTimezone").apply(ctx())))).toBe(
       dayjs.tz.guess()
+    );
+  });
+});
+
+describe("the shortcuts keep every value and every throw", () => {
+  // a chain: a factory (or a plain receiver `r`, or a Day.js value made by another chain), moves
+  // to other zones, then a reading; its rewrite with the shortcuts is evaluated against the one
+  // without, with the same variables
+  const dynamic = (text, type) => ({ text, value: { kind: "dynamic", type } });
+  const zones = [
+    lit("UTC"),
+    lit("America/New_York"),
+    lit("Asia/Kathmandu"),
+    dynamic("zone", "string"),
+  ];
+  const factory = fc.oneof(
+    fc.constant(null),
+    fc.constantFrom("()", "utc").chain((name) =>
+      fc.oneof(
+        fc.constant([name, []]),
+        fc.integer({ min: -8.6e15, max: 8.6e15 }).map((ms) => [name, [lit(ms)]]),
+        fc.constant([name, [dynamic("n", "number")]]),
+        fc.constant([name, [dynamic("d", "date")]]),
+        fc.constant([name, [dynamic("r", "Dayjs")]]),
+        fc
+          .integer({ min: Date.UTC(1000, 0, 1), max: Date.UTC(9999, 0, 1) })
+          .map((ms) => [name, [lit(new Date(ms).toISOString())]])
+      )
+    ),
+    fc.constant(["unix", [dynamic("n", "number")]]),
+    fc
+      .tuple(
+        fc.constantFrom(dynamic("n", "number"), dynamic("d", "date"), dynamic("r", "Dayjs")),
+        fc.constantFrom(...zones)
+      )
+      .map(([input, zone]) => ["tz", [input, zone]])
+  );
+  const move = fc.oneof(
+    fc.constant(["utc", []]),
+    fc.constant(["local", []]),
+    fc.constantFrom(...zones).map((zone) => ["tz", [zone]])
+  );
+  const reading = fc.oneof(
+    fc.constantFrom(null, "valueOf", "unix", "toDate", "toString", "+", "`${}`"),
+    fc
+      .tuple(fc.constantFrom("", "millisecond", "second", "minute", "hour"), fc.boolean())
+      .map(([unit, float]) => ["diff", unit, float]),
+    fc.constantFrom("isBefore", "isAfter", "isSame").map((name) => [name])
+  );
+  const part = fc.tuple(factory, fc.array(move, { maxLength: 3 }));
+  // a factory may take another chain's value, and diff or a comparison may measure from one
+  const chain = fc.tuple(part, part, part, reading);
+
+  function compose([[first, moves], inner, other, last]) {
+    const asArg = (o) =>
+      o.kind === "rewrite"
+        ? {
+            text: o.precedence === "expression" ? `(${o.text})` : o.text,
+            value: { kind: "dynamic", type: "Dayjs" },
+            shape: o.shape,
+            differences: o.differences,
+          }
+        : null;
+    const build = ([f, ms], nested) => {
+      let o;
+      if (f === null) o = { kind: "rewrite", text: "r", differences: [], precedence: "member" };
+      else {
+        const args = f[1].map((a) => (a.text === "r" && nested ? nested : a));
+        if (args.some((a) => a === null)) return { kind: "none", reason: "inner" };
+        o = rule(f[0], true).apply(ctx(args));
+        if (o.kind === "rewrite")
+          o = {
+            ...o,
+            differences: [
+              ...new Set([...args.flatMap((a) => a.differences ?? []), ...o.differences]),
+            ],
+          };
+      }
+      for (const [name, args] of ms)
+        o = next(o, (recv, recvShape) => rule(name).apply(ctx(args, { recv, recvShape })));
+      return o;
+    };
+    const next = (o, then) => {
+      if (o.kind !== "rewrite") return o;
+      const out = then(o.precedence === "expression" ? `(${o.text})` : o.text, o.shape);
+      return out.kind === "rewrite"
+        ? { ...out, differences: [...new Set([...o.differences, ...out.differences])] }
+        : out;
+    };
+    const o = build([first, moves], asArg(build(inner)));
+    if (last === null) return o;
+    if (last === "+") return next(o, (recv, shape) => valueOfOutcome("Dayjs", recv, '"', shape));
+    if (last === "`${}`")
+      return next(o, (recv, shape) => toStringOutcome("Dayjs", recv, '"', shape));
+    if (typeof last === "string")
+      return next(o, (recv, recvShape) => rule(last).apply(ctx([], { recv, recvShape })));
+    const t = asArg(build(other));
+    if (t === null) return { kind: "none", reason: "other" };
+    const [name, unit, float] = last;
+    const args = name === "diff" ? [t, lit(unit), lit(float)] : [t];
+    const measured = next(o, (recv, recvShape) => rule(name).apply(ctx(args, { recv, recvShape })));
+    return measured.kind === "rewrite"
+      ? { ...measured, differences: [...new Set([...t.differences, ...measured.differences])] }
+      : measured;
+  }
+
+  const variables = fc.record({
+    r: value.map(([, z]) => z),
+    n: fc.oneof(
+      fc.integer({ min: -8.64e15, max: 8.64e15 }),
+      fc.integer({ min: -8.64e12, max: 8.64e12 }),
+      fc.double(),
+      fc.constantFrom(NaN, Infinity)
+    ),
+    d: fc.oneof(
+      instant.map((ms) => new Date(ms)),
+      fc.constant(new Date(NaN))
+    ),
+    zone: fc.constantFrom("UTC", "America/New_York", "Asia/Kathmandu", "Mars/Olympus", undefined),
+  });
+
+  test("chains of factories, zone moves and readings", () => {
+    fc.assert(
+      fc.property(chain, variables, clock, (c, vars, ns) => {
+        const short = compose(c);
+        const plain = withoutShortcuts(() => compose(c));
+        if (plain.kind === "none") expect(short.kind).toBe("none");
+        else sameAsPlain(short, plain, vars, ns);
+      })
+    );
+  });
+
+  test("the texts they write", () => {
+    const text = (first, moves = [], last = null) =>
+      compose([[first, moves], [null, []], [null, []], last]).text;
+    expect(text(["()", []], [], "valueOf")).toBe("Temporal.Now.instant().epochMilliseconds");
+    expect(text(["()", [dynamic("d", "date")]], [], "valueOf")).toBe(
+      "Temporal.Instant.fromEpochMilliseconds(d.getTime()).epochMilliseconds"
+    );
+    expect(text(["()", []], [["utc", []]])).toBe(
+      'Temporal.Now.zonedDateTimeISO("UTC").round({ smallestUnit: "millisecond", roundingMode: "floor" })'
+    );
+    expect(text(["unix", [dynamic("n", "number")]], [["tz", [dynamic("zone", "string")]]])).toBe(
+      "Temporal.Instant.fromEpochMilliseconds(n * 1000).toZonedDateTimeISO(zone)"
     );
   });
 });

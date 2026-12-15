@@ -11,7 +11,8 @@ import { join } from "node:path";
 import * as dateFns from "date-fns";
 import { fc, nearTransition } from "../../luxon/test/momentum/fastCheck";
 import { differenceIds } from "../src/differences";
-import { findRule } from "../src/rules";
+import { findRule, withoutShortcuts } from "../src/rules";
+import { clock, sameAsPlain } from "./shortcuts";
 
 const T = globalThis.Temporal;
 const zone = T.Now.timeZoneId();
@@ -745,6 +746,117 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
             )
           )
         );
+  });
+});
+
+describe("the shortcuts keep every value and every throw", () => {
+  // nested calls: a Date from a variable, a number, a parser or another call, read by a function
+  // that takes its epoch or gives a Date back; the rewrite with the shortcuts is evaluated against
+  // the one without, with the same variables
+  const stringArg = (text) => ({ text, value: { kind: "dynamic", type: "string" } });
+  const leaf = fc.oneof(
+    fc.constantFrom(dateArg("d"), dateArg("e"), numberArg("n")),
+    fc.integer({ min: -8.64e15, max: 8.64e15 }).map((ms) => ["lit", lit(ms)]),
+    fc
+      .integer({ min: Date.UTC(1000, 0, 1), max: Date.UTC(9999, 0, 1) })
+      .map((ms) => ["parseISO", [lit(new Date(ms).toISOString())]]),
+    fc.constant(["parseISO", [stringArg("s")]]),
+    fc.constant(["fromUnixTime", [numberArg("n")]]),
+    fc.integer({ min: -8.64e12, max: 8.64e12 }).map((s) => ["fromUnixTime", [lit(s)]])
+  );
+  const wrappers = ["toDate", "add", "addDays", "startOfDay"];
+  const { tree } = fc.letrec((self) => ({
+    tree: fc.oneof(
+      { depthSize: "small", withCrossShrink: true },
+      leaf,
+      fc.tuple(fc.constantFrom(...wrappers), self("tree")).map(([name, x]) => ["wrap", name, x])
+    ),
+  }));
+  const readers = [
+    "getTime",
+    "getUnixTime",
+    "isPast",
+    "isFuture",
+    "formatRFC7231",
+    "toDate",
+    "add",
+  ];
+  const pairs = [
+    "differenceInMilliseconds",
+    "differenceInSeconds",
+    "differenceInMinutes",
+    "differenceInHours",
+  ];
+  const root = fc.oneof(
+    fc.tuple(fc.constantFrom(...readers), tree).map(([name, x]) => [name, [x]]),
+    fc.tuple(fc.constantFrom(...pairs), tree, tree).map(([name, x, y]) => [name, [x, y]])
+  );
+
+  const merge = (outcome, inputs) =>
+    outcome.kind === "rewrite"
+      ? {
+          ...outcome,
+          differences: [
+            ...new Set([...inputs.flatMap((a) => a.differences ?? []), ...outcome.differences]),
+          ],
+        }
+      : outcome;
+  /** A node as an argument: a variable, a literal, or a call rewritten first. */
+  function arg(node) {
+    if (!Array.isArray(node)) return node;
+    if (node[0] === "lit") return node[1];
+    const o = node[0] === "wrap" ? call(node[1], [arg(node[2])]) : call(node[0], node[1]);
+    return o.kind === "rewrite"
+      ? {
+          text: o.text,
+          value: { kind: "dynamic", type: "date" },
+          zoned: o.zoned,
+          shape: o.shape,
+          differences: o.differences,
+        }
+      : null;
+  }
+  function call(name, inputs) {
+    if (inputs.some((a) => a === null)) return { kind: "none", reason: "an argument" };
+    const args =
+      name === "add" ? [...inputs, obj({})] : name === "addDays" ? [...inputs, lit(1)] : inputs;
+    return merge(rule(name).apply(ctx(args)), inputs);
+  }
+  const compose = ([name, nodes]) => call(name, nodes.map(arg));
+
+  const variables = fc.record({
+    d: fc.oneof(date, fc.constant(new Date(NaN))),
+    e: fc.oneof(date, fc.constant(new Date(NaN))),
+    n: fc.oneof(instant, fc.double(), fc.constantFrom(NaN, Infinity)),
+    s: fc.oneof(
+      instant.map((ms) => new Date(ms).toISOString()),
+      fc.constant("not a date")
+    ),
+  });
+
+  test("nested calls", () => {
+    fc.assert(
+      fc.property(root, variables, clock, (c, vars, ns) => {
+        const short = compose(c);
+        const plain = withoutShortcuts(() => compose(c));
+        if (plain.kind === "none") expect(short.kind).toBe("none");
+        else sameAsPlain(short, plain, vars, ns);
+      })
+    );
+  });
+
+  test("the texts they write", () => {
+    expect(compose(["getTime", [dateArg("d")]]).text).toBe(
+      "Temporal.Instant.fromEpochMilliseconds(d.getTime()).epochMilliseconds"
+    );
+    expect(
+      compose(["differenceInHours", [dateArg("d"), ["parseISO", [stringArg("s")]]]]).text
+    ).toBe(
+      "Math.trunc((Temporal.Instant.fromEpochMilliseconds(d.getTime()).epochMilliseconds - Temporal.Instant.from(s).epochMilliseconds) / 3600000) || 0"
+    );
+    expect(compose(["toDate", [["fromUnixTime", [numberArg("n")]]]]).text).toBe(
+      "new Date(Temporal.Instant.fromEpochMilliseconds(Math.trunc(n * 1000)).epochMilliseconds)"
+    );
   });
 });
 

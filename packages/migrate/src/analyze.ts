@@ -28,6 +28,7 @@ import {
   type ClassName,
   type Facts,
   type Outcome,
+  type Shape,
   type Static,
 } from "./rules.js";
 
@@ -104,6 +105,8 @@ export interface Renderer {
   operand(node: Node): string;
   /** For a node rewritten to a Date made from a ZonedDateTime: that ZonedDateTime's text. */
   zonedOf(node: Node): string | undefined;
+  /** For a rewritten node: how its ZonedDateTime was made, when a shortcut can use it. */
+  shapeOf(node: Node): Shape | undefined;
 }
 
 export interface FileInfo {
@@ -847,10 +850,15 @@ export async function analyze(
         computeOf: (r: Renderer) =>
           memberOutcome(owner, c.isStatic, name, form, {
             recv: c.isStatic ? original(receiver) : r.operand(receiver),
-            args: args.map((a, i) => ({ text: r.text(a), value: rerender(argValues[i], a, r) })),
+            args: args.map((a, i) => ({
+              text: r.text(a),
+              value: rerender(argValues[i], a, r),
+              shape: r.shapeOf(a),
+            })),
             facts,
             quote: file.quote,
             receiverUnits,
+            recvShape: c.isStatic ? undefined : r.shapeOf(receiver),
           }),
         partialBlocked: representationChecks.has(`${owner}.${name}`),
       });
@@ -885,7 +893,11 @@ export async function analyze(
         computeOf: (r: Renderer) =>
           memberOutcome("Dayjs", true, "()", "call", {
             recv: original(callee),
-            args: args.map((a, i) => ({ text: r.text(a), value: rerender(argValues[i], a, r) })),
+            args: args.map((a, i) => ({
+              text: r.text(a),
+              value: rerender(argValues[i], a, r),
+              shape: r.shapeOf(a),
+            })),
             facts,
             quote: file.quote,
           }),
@@ -941,6 +953,7 @@ export async function analyze(
               text: r.text(a),
               value: rerender(argValues[i], a, r),
               zoned: r.zonedOf(a),
+              shape: r.shapeOf(a),
             })),
             facts,
             quote: file.quote,
@@ -1002,7 +1015,7 @@ export async function analyze(
             null,
             [side],
             () => valueOfOutcome(owner, original(side), file.quote),
-            (rr) => valueOfOutcome(owner, rr.operand(side), file.quote)
+            (rr) => valueOfOutcome(owner, rr.operand(side), file.quote, rr.shapeOf(side))
           );
     }
     for (const u of unaries) {
@@ -1016,7 +1029,7 @@ export async function analyze(
           null,
           [operand],
           () => valueOfOutcome(owner, original(operand), file.quote),
-          (rr) => valueOfOutcome(owner, rr.operand(operand), file.quote)
+          (rr) => valueOfOutcome(owner, rr.operand(operand), file.quote, rr.shapeOf(operand))
         );
     }
     for (const s of spans) {
@@ -1030,7 +1043,7 @@ export async function analyze(
           null,
           [e],
           () => toStringOutcome(owner, original(e), file.quote),
-          (rr) => toStringOutcome(owner, rr.operand(e), file.quote)
+          (rr) => toStringOutcome(owner, rr.operand(e), file.quote, rr.shapeOf(e))
         );
     }
 
@@ -1079,7 +1092,7 @@ export async function analyze(
             null,
             [arg],
             () => toStringOutcome(owner, original(arg), file.quote),
-            (rr) => toStringOutcome(owner, rr.operand(arg), file.quote)
+            (rr) => toStringOutcome(owner, rr.operand(arg), file.quote, rr.shapeOf(arg))
           );
         else if (
           (call.kind === SyntaxKind.CallExpression &&
@@ -1093,7 +1106,7 @@ export async function analyze(
             null,
             [arg],
             () => valueOfOutcome(owner, original(arg), file.quote),
-            (rr) => valueOfOutcome(owner, rr.operand(arg), file.quote)
+            (rr) => valueOfOutcome(owner, rr.operand(arg), file.quote, rr.shapeOf(arg))
           );
         else signatureChecks.push({ call, index, arg, owner });
       }
