@@ -28,12 +28,12 @@
     },
     "packages/luxon": {
       "name": "@momentum-js/luxon",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "temporal-spec": "^1.0.1",
       },
       "peerDependencies": {
-        "temporal-polyfill": "^1.0.0",
+        "temporal-polyfill": "^1.0.9",
       },
       "optionalPeers": [
         "temporal-polyfill",
@@ -41,7 +41,7 @@
     },
     "packages/migrate": {
       "name": "@momentum-js/migrate",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "bin": {
         "momentum-migrate": "./build/cli.js",
       },
