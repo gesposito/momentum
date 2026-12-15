@@ -163,7 +163,9 @@ passing, and Day.js's own suite (1.11.23) is vendored in `packages/dayjs/` with 
 points). `bun run test:dayjs-suite` runs it against that source before and after the exact
 rewrites, applied file by file since a few files load badMutable, which stops every rewrite in a
 project: the 227 rewrites in 9 of its 93 files leave every passing test passing, in New York (785
-of 788) as in Auckland (784 of 788). The rewritten suite runs on temporal-polyfill, whose
+of 788) as in Auckland (784 of 788), one fewer from November to mid-March, when New York is on
+standard time and a Day.js test of a repeated wall-clock time fails before and after (the
+`dayjs-tz-parse` difference). The rewritten suite runs on temporal-polyfill, whose
 `Temporal.Now` follows the clock the suite freezes with MockDate; native `Temporal.Now` would not
 (see Limits).
 

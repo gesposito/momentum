@@ -61,9 +61,13 @@ alone.
   this source, applies the exact rewrites to a copy of it, file by file since a few files load
   badMutable, which stops every rewrite in a project, and runs the copy: every test that passed
   must still pass. The 227 rewrites in 9 of its 93 files leave 785 of 788 tests passing before and
-  after in New York, 784 of 788 in Auckland. The rewritten copy runs with Temporal from
-  temporal-polyfill, whose `Temporal.Now` reads `Date.now()` and so follows the clock the suite
-  freezes with MockDate, as Day.js does; native `Temporal.Now` would be ahead by the time elapsed.
+  after in New York, 784 of 788 in Auckland, while New York is on daylight saving time (mid-March
+  to early November), and one fewer the rest of the year: a Day.js test parses a repeated New York
+  wall-clock time and expects the earlier instant, which `dayjs.tz` returns only in summer, since
+  it starts from the zone's offset when the code runs (the tool's `dayjs-tz-parse` difference).
+  The rewritten copy runs with Temporal from temporal-polyfill, whose `Temporal.Now` reads
+  `Date.now()` and so follows the clock the suite freezes with MockDate, as Day.js does; native
+  `Temporal.Now` would be ahead by the time elapsed.
 - `bun run sync-dayjs [path]` re-vendors everything from a Day.js checkout (default `../dayjs`):
   `src/`, `types/` and `LICENSE` as they are, and the tests with their relative imports of the
   source turned into the dayjs package's entry points (`dayjs`, `dayjs/plugin/utc`,
