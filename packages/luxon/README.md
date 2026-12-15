@@ -169,7 +169,7 @@ Footprint, from `bun run benchmark:memory` (Bun 1.4.3) and `bun run benchmark:me
 
 | | `@momentum-js/luxon` | Luxon 3.7 |
 | --- | --- | --- |
-| Bundle, minified, both cores | 82.0 kB, 25.7 kB gzipped | 79.8 kB, 24.1 kB gzipped |
+| Bundle, minified, both cores | 82.4 kB, 25.8 kB gzipped | 79.8 kB, 24.1 kB gzipped |
 | npm package, unpacked | 1.8 MB, with sources and source maps | 4.6 MB |
 | A DateTime until its fields are read | about 610 bytes, 690 with the opt-out | 680–690 bytes |
 | Zone caches after touching 100 zones | 13–100 kB of offset windows | 5.9 MB of ICU memory on Bun, 5.3 MB resident on Node, for its per-zone `Intl.DateTimeFormat` |

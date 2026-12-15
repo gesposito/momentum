@@ -2,7 +2,8 @@
 
 Luxon-compatible date library (same classes, methods, options and tests as luxon 3.7) built on
 Temporal. `packages/luxon/src/impl/temporal.ts` holds the Temporal calls: offsets (`offsetAt`, cached per
-transition window discovered with `getTimeZoneTransition("next")` only), wall-clock resolution
+transition window, bounded by the "previous" and "next" transitions; a missing one is believed only
+when the zone seen from that end of the range agrees), wall-clock resolution
 (`resolveWallClock`), zone identifiers and the interop helpers. The default DateTime core is
 Temporal-native: a valid DateTime is `ts` plus a Temporal zone id (`tz`), its fields and offset
 derived lazily from a ZonedDateTime into private fields (accessors `fieldsOf`/`offsetOf`/

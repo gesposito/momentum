@@ -292,12 +292,38 @@ interface OffsetWindow {
 
 const WINDOWS_PER_ZONE = 8;
 const offsetWindows = /* @__PURE__ */ new Map<string, OffsetWindow[]>();
+// what each zone looks like from the start and from the end of the range, asked once
+interface RangeEnd {
+  transition: number | null; // the first transition seen from the start, the last from the end
+  offset: number;
+}
+const rangeStarts = /* @__PURE__ */ new Map<string, RangeEnd>();
+const rangeEnds = /* @__PURE__ */ new Map<string, RangeEnd>();
 
 /**
  * Forget cached offset windows. Should only be necessary in testing scenarios.
  */
 export function resetOffsetCache(): void {
   offsetWindows.clear();
+  rangeStarts.clear();
+  rangeEnds.clear();
+}
+
+/** The zone at the start of the range ("next") or at its end ("previous"). */
+function rangeEnd(timeZone: string, direction: "next" | "previous"): RangeEnd {
+  const known = direction === "next" ? rangeStarts : rangeEnds;
+  let found = known.get(timeZone);
+  if (found === undefined) {
+    const zdt = zonedDateTime(direction === "next" ? -MAX_EPOCH_MS : MAX_EPOCH_MS, timeZone),
+      t = zdt.getTimeZoneTransition(direction);
+    found = { transition: t ? t.epochMilliseconds : null, offset: offsetMinutes(zdt) };
+    known.set(timeZone, found);
+  }
+  return found;
+}
+
+function agrees(end: RangeEnd, transition: number | null, offset: number): boolean {
+  return end.transition === transition && end.offset === offset;
 }
 
 function transitionWindow(timeZone: string, exact: number): OffsetWindow {
@@ -314,10 +340,24 @@ function transitionWindow(timeZone: string, exact: number): OffsetWindow {
   const previous = (
       exact < MAX_EPOCH_MS ? zdt.add({ milliseconds: 1 }) : zdt
     ).getTimeZoneTransition("previous"),
-    next = zdt.getTimeZoneTransition("next");
+    next = zdt.getTimeZoneTransition("next"),
+    start = previous ? previous.epochMilliseconds : null,
+    end = next ? next.epochMilliseconds : null;
+  // A missing transition says the offset never changes again (or never changed before), so the
+  // window reaches the end (or the start) of the range. A search that stops short of the range
+  // gives the same answer, and a window built on it would freeze a DST zone's offset from there
+  // on (temporal-polyfill-lite 0.4.3 did past 2036). So missing sides are believed only when the
+  // zone seen from that end of the range agrees: its last (or first) transition is the one found
+  // on the other side, and its offset there, which Temporal computes without a search, is this
+  // one. If either side disagrees the search is wrong somewhere, and the window stops at `exact`
+  // wherever a transition is missing. Native Temporal and temporal-polyfill 1.0.9 agree in every
+  // zone.
+  const believed =
+    (start !== null || agrees(rangeEnd(timeZone, "next"), end, offset)) &&
+    (end !== null || agrees(rangeEnd(timeZone, "previous"), start, offset));
   return {
-    start: previous ? previous.epochMilliseconds : -MAX_EPOCH_MS,
-    end: next ? next.epochMilliseconds : Infinity,
+    start: start !== null ? start : believed ? -MAX_EPOCH_MS : exact,
+    end: end !== null ? end : believed ? Infinity : exact + 1,
     offset,
   };
 }

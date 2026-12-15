@@ -98,6 +98,77 @@ describe("cached offsets", () => {
     }
   });
 
+  // Runs `run` against a Temporal whose transition search stops at a horizon: "next" answers null
+  // for a transition at or after `after`, "previous" for one before `before`, the way
+  // temporal-polyfill-lite 0.4.3 answered "next" past 2036.
+  function withHorizons(after, before, run) {
+    const proto = T.ZonedDateTime.prototype,
+      original = proto.getTimeZoneTransition;
+    proto.getTimeZoneTransition = function (direction) {
+      const t = original.call(this, direction);
+      if (t === null) return null;
+      return (direction === "next" ? t.epochMilliseconds >= after : t.epochMilliseconds < before)
+        ? null
+        : t;
+    };
+    try {
+      Settings.resetCaches();
+      run();
+    } finally {
+      proto.getTimeZoneTransition = original;
+      Settings.resetCaches();
+    }
+  }
+
+  test("hold when Temporal's transition search stops short", () => {
+    // Sydney leaves daylight saving time on 2037-04-05, past a horizon at 2037; Kolkata's offset
+    // changed in 1854, 1870 and 1906, and a horizon at 1900 hides the first two
+    const cases = [
+      ["Australia/Sydney", Date.UTC(2036, 11, 1)],
+      ["Australia/Sydney", Date.UTC(2037, 3, 25)],
+      ["Asia/Kolkata", Date.UTC(1890, 0, 1)],
+      ["Asia/Kolkata", Date.UTC(1860, 0, 1)],
+    ];
+    const expected = cases.map(([zone, ts]) => directOffset(zone, ts));
+    expect(expected).toEqual([660, 600, 321 + 10 / 60, 353 + 20 / 60]);
+    withHorizons(Date.UTC(2037, 0, 1), Date.UTC(1900, 0, 1), () => {
+      cases.forEach(([zone, ts], i) => expect(IANAZone.create(zone).offset(ts)).toBe(expected[i]));
+    });
+  });
+
+  test("agree with Temporal when its transition search stops at any horizon", () => {
+    const year = (y) => Date.UTC(y, 0, 1);
+    const zoneAndInstants = fc
+      .constantFrom(
+        "Australia/Sydney",
+        "America/New_York",
+        "Asia/Kolkata",
+        "Asia/Tokyo",
+        "Pacific/Apia",
+        "Asia/Manila"
+      )
+      .chain((zone) =>
+        fc.tuple(
+          fc.constant(zone),
+          fc.array(fc.oneof(nearTransition(zone), anyInstant), { minLength: 1, maxLength: 30 })
+        )
+      );
+    fc.assert(
+      fc.property(
+        zoneAndInstants,
+        fc.integer({ min: 1800, max: 2100 }),
+        fc.integer({ min: 1800, max: 2100 }),
+        ([zone, instants], afterYear, beforeYear) => {
+          const expected = instants.map((ts) => directOffset(zone, ts));
+          withHorizons(year(afterYear), year(beforeYear), () => {
+            const iana = IANAZone.create(zone);
+            instants.forEach((ts, i) => expect(iana.offset(ts)).toBe(expected[i]));
+          });
+        }
+      )
+    );
+  });
+
   test("survive Settings.resetCaches()", () => {
     const zone = IANAZone.create("America/New_York"),
       ts = Date.UTC(2017, 6, 1);
