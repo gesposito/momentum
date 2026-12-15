@@ -2,9 +2,6 @@
 export default {
   projects: ["<rootDir>/packages/luxon", "<rootDir>/packages/migrate"],
   coverageDirectory: "coverage",
-  collectCoverageFrom: [
-    "packages/luxon/src/**/*.ts",
-    "!packages/luxon/src/zone.ts",
-    "!packages/luxon/src/polyfill.ts",
-  ],
+  // matched against each project's own root, so these name both packages' sources
+  collectCoverageFrom: ["src/**/*.ts", "!src/zone.ts", "!src/polyfill.ts"],
 };
