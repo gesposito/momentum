@@ -39,7 +39,8 @@
     "benchmark:date-fns:node": "node packages/date-fns/benchmarks/index.ts",
     "sync-tests": "bun packages/luxon/scripts/sync-tests.ts",
     "sync-dayjs": "bun packages/dayjs/scripts/sync.ts",
-    "sync-date-fns": "bun packages/date-fns/scripts/sync.ts"
+    "sync-date-fns": "bun packages/date-fns/scripts/sync.ts",
+    "release:approve": "bun scripts/release-approve.ts"
   },
   "devDependencies": {
     "@babel/core": "^8.1.4",

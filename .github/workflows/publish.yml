@@ -1,0 +1,86 @@
+# Stages a release on npm when a version tag is pushed. Trusted publishing (OIDC: no npm token
+# exists anywhere) puts both packages in npm's staging area, with provenance; nothing is public
+# until a maintainer approves them with 2FA: `bun run release:approve`, or the Staged Packages tab
+# on npmjs.com. Only a tag that GitHub verifies as signed, on a commit of main that CI passed, is
+# staged. Actions are pinned to full commit hashes; the comments name their releases. No caches:
+# a release builds from a clean runner.
+name: Publish
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    name: Stage on npm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      # CI's result for the tagged commit
+      actions: read
+      # trusted publishing and provenance
+      id-token: write
+    steps:
+      - name: The tag is signed, on main, and CI passed on its commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          ref=$(gh api "repos/$repo/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha')
+          if [ "${ref%% *}" != tag ]; then echo "$TAG is not an annotated tag"; exit 1; fi
+          if [ "$(gh api "repos/$repo/git/tags/${ref#* }" --jq .verification.verified)" != true ]; then
+            echo "GitHub does not verify the signature of $TAG"; exit 1
+          fi
+          status=$(gh api "repos/$repo/compare/main...$GITHUB_SHA" --jq .status)
+          if [ "$status" != identical ] && [ "$status" != behind ]; then
+            echo "$GITHUB_SHA is not on main ($status)"; exit 1
+          fi
+          # CI may still be running on the commit when the tag arrives
+          for _ in $(seq 1 90); do
+            runs=$(gh run list --repo "$repo" --workflow ci.yml --commit "$GITHUB_SHA" \
+              --json status,conclusion)
+            if [ "$(jq '[.[] | select(.conclusion == "success")] | length' <<< "$runs")" -gt 0 ]; then
+              echo "CI passed on $GITHUB_SHA"; exit 0
+            fi
+            if [ "$(jq 'length > 0 and all(.status == "completed")' <<< "$runs")" = true ]; then
+              echo "CI did not pass on $GITHUB_SHA"; exit 1
+            fi
+            sleep 30
+          done
+          echo "no finished CI run for $GITHUB_SHA"; exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.10.17
+          cache: false
+      - name: The tag names the version of both packages
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          for p in luxon migrate; do
+            actual=$(node -p "require('./packages/$p/package.json').version")
+            if [ "$actual" != "$version" ]; then echo "packages/$p is $actual, not $version"; exit 1; fi
+          done
+          grep -q "^const VERSION = \"$version\";" packages/luxon/src/momentum.ts
+          # staging needs npm 11.15
+          node -e 'const [a, b] = process.argv[1].split(".").map(Number); process.exit(a > 11 || (a === 11 && b >= 15) ? 0 : 1)' "$(npm --version)"
+      - run: bun install --frozen-lockfile
+      # each runs the package's prepack (the build), then stages it with provenance
+      - run: npm stage publish
+        working-directory: packages/luxon
+      - run: npm stage publish
+        working-directory: packages/migrate
