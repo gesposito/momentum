@@ -2,6 +2,10 @@
 # the classic node_modules layout: the Jest configurations exempt the ESM-only Temporal packages
 # from transformIgnorePatterns by their path under node_modules/
 linker = "hoisted"
+# resolve only releases at least 14 days old, so a compromised or broken release has time to be
+# caught before it is installed; exempt a version checked by hand with minimumReleaseAgeExcludes
+# ("name@version")
+minimumReleaseAge = 1209600
 
 [test]
 preload = ["./packages/luxon/test/setupTests.js"]
