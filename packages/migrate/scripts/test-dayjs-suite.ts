@@ -115,7 +115,7 @@ function runJest(zone: string, testsRoot: string, rewritten: boolean): Map<strin
     transform: {
       "\\.js$": [
         resolveFrom("babel-jest"),
-        { presets: [[resolveFrom("@babel/preset-env"), { targets: { node: "current" } }]] },
+        { targets: { node: "current" }, presets: [resolveFrom("@babel/preset-env")] },
       ],
     },
     // the dayjs entry points the tests import, as the vendored source
