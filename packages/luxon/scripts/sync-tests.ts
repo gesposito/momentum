@@ -4,7 +4,8 @@
 // `toMatchIgnoringWeirdSpaces` matcher: CLDR puts U+202F between a time and its AM/PM marker,
 // and Node 26 and Bun replace it with a regular space. `test/helpers.js` mixes ESM imports with
 // CommonJS `exports.x = ...`, which Bun's loader rejects; it becomes a plain ES module with named
-// exports plus a default export object.
+// exports plus a default export object. Jest 30 dropped the `toThrowError` alias, so it becomes
+// `toThrow`.
 //
 // Usage: bun packages/luxon/scripts/sync-tests.ts [path-to-luxon-checkout]   (default: ../luxon)
 
@@ -25,10 +26,12 @@ function rewriteImports(text: string): string {
 }
 
 function rewriteMatchers(text: string): string {
-  return text.replace(
-    /\.toBe\((\s*"(?:[^"\\]|\\.)*(?:\\u202F|\u202F)(?:[^"\\]|\\.)*"\s*)\)/g,
-    ".toMatchIgnoringWeirdSpaces($1)"
-  );
+  return text
+    .replace(
+      /\.toBe\((\s*"(?:[^"\\]|\\.)*(?:\\u202F|\u202F)(?:[^"\\]|\\.)*"\s*)\)/g,
+      ".toMatchIgnoringWeirdSpaces($1)"
+    )
+    .replace(/\.toThrowError\(/g, ".toThrow(");
 }
 
 function toESModule(text: string): string {

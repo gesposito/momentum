@@ -72,8 +72,9 @@ alone.
   `src/`, `types/` and `LICENSE` as they are, and the tests with their relative imports of the
   source turned into the dayjs package's entry points (`dayjs`, `dayjs/plugin/utc`,
   `dayjs/esm/constant`), which is how a project imports Day.js and how the tool recognizes it;
-  `jest.genMockFunction` becomes `jest.fn` and two array-named tests get string names, for
-  Jest 29. The Karma spec and a manual mock stay out. The suite runs with Jest mapping those entry
+  `jest.genMockFunction` becomes `jest.fn`, `toBeCalled` and `toBeCalledWith` become
+  `toHaveBeenCalled` and `toHaveBeenCalledWith`, and two array-named tests get string names, for
+  Jest 30. The Karma spec and a manual mock stay out. The suite runs with Jest mapping those entry
   points back to the source here.
 
 ## Day.js against Temporal

@@ -4,9 +4,10 @@
 // paths (`../src`, `../../src/plugin/utc`, `../../src/constant`); those become the entry points of
 // the dayjs package (`dayjs`, `dayjs/plugin/utc`, `dayjs/esm/constant`), which is how a project
 // imports Day.js and how the tool recognizes it, and the suite's Jest configuration maps them back
-// to the vendored source. Two adaptations to Jest 29: `jest.genMockFunction`, gone since Jest 26,
-// becomes `jest.fn`, and the array-named cases of plugin/arraySupport.test.js get String() around
-// their names. Two files stay out: test/__mocks__/dayjs.js, which the module mapping replaces, and
+// to the vendored source. Three adaptations to Jest 30: `jest.genMockFunction`, gone since Jest 26,
+// becomes `jest.fn`; `toBeCalled` and `toBeCalledWith`, aliases Jest 30 dropped, become
+// `toHaveBeenCalled` and `toHaveBeenCalledWith`; and the array-named cases of
+// plugin/arraySupport.test.js get String() around their names. Two files stay out: test/__mocks__/dayjs.js, which the module mapping replaces, and
 // test/browser.spec.js, a Karma test.
 //
 // Usage: bun packages/dayjs/scripts/sync.ts [path-to-dayjs-checkout]   (default: ../dayjs)
@@ -36,9 +37,11 @@ function rewriteImports(text: string): string {
   );
 }
 
-function adaptToJest29(text: string): string {
+function adaptToJest(text: string): string {
   return text
     .replace(/\bjest\.genMockFunction\b/g, "jest.fn")
+    .replace(/\.toBeCalled\(/g, ".toHaveBeenCalled(")
+    .replace(/\.toBeCalledWith\(/g, ".toHaveBeenCalledWith(")
     .replace(/\bit\(testArr,/g, "it(String(testArr),");
 }
 
@@ -56,7 +59,7 @@ for await (const relative of glob.scan({ cwd: join(dayjsRoot, "test") })) {
   const text = await Bun.file(join(dayjsRoot, "test", relative)).text();
   const destination = join(targetDir, "test", relative);
   mkdirSync(dirname(destination), { recursive: true });
-  await Bun.write(destination, adaptToJest29(rewriteImports(text)));
+  await Bun.write(destination, adaptToJest(rewriteImports(text)));
   copied++;
 }
 

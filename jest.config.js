@@ -2,6 +2,11 @@
 export default {
   projects: ["<rootDir>/packages/luxon", "<rootDir>/packages/migrate"],
   coverageDirectory: "coverage",
-  // matched against each project's own root, so these name both packages' sources
-  collectCoverageFrom: ["src/**/*.ts", "!src/zone.ts", "!src/polyfill.ts"],
+  // Jest 30 matches these against the repository root (Jest 29 matched them per project); files
+  // that no test imports are not listed, since each project's roots are its tests
+  collectCoverageFrom: [
+    "packages/{luxon,migrate}/src/**/*.ts",
+    "!packages/luxon/src/zone.ts",
+    "!packages/luxon/src/polyfill.ts",
+  ],
 };

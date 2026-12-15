@@ -299,7 +299,7 @@ describe("wall-clock resolution", () => {
             typeof guess === "object" ? offsetNear(fields, zone, guess.days) : guess,
           expected = attempt(() => preferredOffset(fields, zone, offsetGuess)),
           actual = attempt(() => resolveWallClock(fields, zone, offsetGuess));
-        if (expected instanceof Error || actual instanceof Error) {
+        if (isError(expected) || isError(actual)) {
           expect([actual.name, expected.name]).toEqual(["RangeError", "RangeError"]);
         } else {
           expect([actual.ts, actual.o]).toEqual([
@@ -318,6 +318,13 @@ function attempt(f) {
   } catch (e) {
     return e;
   }
+}
+
+// Temporal's errors may come from another realm, as the library allows (isRangeError): Jest 30's
+// node environment hands the tests the outer realm's Temporal, whose errors are not instances of
+// the test's Error
+function isError(value) {
+  return Object.prototype.toString.call(value) === "[object Error]";
 }
 
 // the offset a zone has a number of days away from a wall clock (0 when that is out of range)
