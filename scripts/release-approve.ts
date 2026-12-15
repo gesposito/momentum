@@ -43,13 +43,7 @@ const user = run(["npm", "whoami"]).out.trim();
 if (user === "") fail("still not logged in to npm");
 
 // 2. the staged versions, or the published ones on a second run
-const staged: Staged[] = [];
-for (const name of packages) {
-  const published = run(["npm", "view", `${name}@${version}`, "version"]).out.trim();
-  if (published === version) {
-    console.log(`${name}@${version} is already published`);
-    continue;
-  }
+function stagedVersion(name: string): Staged {
   const list = run(["npm", "stage", "list", name, "--json"]);
   if (!list.ok) fail(`npm stage list ${name} failed:\n${list.err}`);
   const items = (JSON.parse(list.out) as Staged[]).filter((s) => s.version === version);
@@ -58,7 +52,22 @@ for (const name of packages) {
       `${name}@${version} is ${items.length === 0 ? "not staged" : `staged ${items.length} times`}: ` +
         "see the Publish workflow (gh run list --workflow publish.yml)"
     );
-  staged.push(items[0]);
+  return items[0];
+}
+const pending = packages.filter((name) => {
+  const published = run(["npm", "view", `${name}@${version}`, "version"]).out.trim();
+  if (published === version) console.log(`${name}@${version} is already published`);
+  return published !== version;
+});
+let staged = pending.map(stagedVersion);
+// npm checks a staged version for a few minutes and refuses to approve it meanwhile
+for (let i = 0; staged.some((s) => s.status === "validating"); i++) {
+  if (i === 0) process.stdout.write("npm is still validating the staged versions");
+  if (i === 60) fail("npm is still validating after 15 minutes; nothing was approved");
+  process.stdout.write(".");
+  await Bun.sleep(15_000);
+  staged = pending.map(stagedVersion);
+  if (!staged.some((s) => s.status === "validating")) console.log("");
 }
 if (staged.length === 0) console.log("Nothing to approve.");
 else {
