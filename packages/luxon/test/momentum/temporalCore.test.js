@@ -320,9 +320,9 @@ function attempt(f) {
   }
 }
 
-// Temporal's errors may come from another realm, as the library allows (isRangeError): Jest 30's
-// node environment hands the tests the outer realm's Temporal, whose errors are not instances of
-// the test's Error
+// Temporal's errors may come from another realm, as the library allows (isRangeError): Jest's node
+// environment, since 30.5.0, hands the tests the outer realm's Temporal, whose errors are not
+// instances of the test's Error (https://github.com/jestjs/jest/pull/16504)
 function isError(value) {
   return Object.prototype.toString.call(value) === "[object Error]";
 }
