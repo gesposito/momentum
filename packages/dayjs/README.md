@@ -67,7 +67,11 @@ alone.
   it starts from the zone's offset when the code runs (the tool's `dayjs-tz-parse` difference).
   The rewritten copy runs with Temporal from temporal-polyfill, whose `Temporal.Now` reads
   `Date.now()` and so follows the clock the suite freezes with MockDate, as Day.js does; native
-  `Temporal.Now` would be ahead by the time elapsed.
+  `Temporal.Now` would be ahead by the time elapsed. One test, badMutable's "Add", fails about once
+  in 500 runs, before the rewrites as after: it freezes the real clock and calls `add(1, "date")`,
+  which Day.js takes for one millisecond and moment ignores, so the two differ when that millisecond
+  carries into the next second. A test that fails after the rewrites therefore runs again, twice at
+  most, and counts as broken only if it fails every time.
 - `bun run sync-dayjs [path]` re-vendors everything from a Day.js checkout (default `../dayjs`):
   `src/`, `types/` and `LICENSE` as they are, and the tests with their relative imports of the
   source turned into the dayjs package's entry points (`dayjs`, `dayjs/plugin/utc`,

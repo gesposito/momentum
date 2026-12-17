@@ -5,7 +5,8 @@
 // Temporal from temporal-polyfill: 80 of the 93 files freeze the clock with MockDate.set(new Date())
 // and compare dayjs() with moment(), and the polyfill's Temporal.Now reads Date.now() as Day.js
 // does, where native Temporal.Now would be ahead by the time elapsed (docs/migrate.md, Limits).
-// Day.js's tests follow the system zone, so each zone is a pair of Jest runs.
+// Day.js's tests follow the system zone, so each zone is a pair of Jest runs; the files of a test
+// that fails only after the rewrites run again, since one test depends on the millisecond it starts.
 //
 //   bun run test:dayjs-suite                   America/New_York and Pacific/Auckland
 //   bun run test:dayjs-suite Europe/London     the zones given
@@ -104,8 +105,15 @@ async function rewriteCopy(): Promise<{ rewrites: number; files: number; total: 
   return { rewrites, files, total: tests.length };
 }
 
-/** Runs the suite under `testsRoot` in a zone; the status of each test, by file and name. */
-function runJest(zone: string, testsRoot: string, rewritten: boolean): Map<string, string> {
+interface Run {
+  /** The status of each test, by file and name. */
+  statuses: Map<string, string>;
+  /** The first lines of each failure. */
+  failures: Map<string, string>;
+}
+
+/** Runs the suite under `testsRoot` in a zone, or only the files given (relative to it). */
+function runJest(zone: string, testsRoot: string, rewritten: boolean, only: string[] = []): Run {
   const output = join(work, `${rewritten ? "after" : "before"}-${zone.replace("/", "_")}.json`);
   const config = {
     rootDir: suite,
@@ -136,6 +144,8 @@ function runJest(zone: string, testsRoot: string, rewritten: boolean): Map<strin
       JSON.stringify(config),
       "--json",
       `--outputFile=${output}`,
+      // Jest takes path patterns: the files' full paths, escaped
+      ...only.map((f) => join(testsRoot, f).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
     ],
     {
       cwd: root,
@@ -151,12 +161,19 @@ function runJest(zone: string, testsRoot: string, rewritten: boolean): Map<strin
     throw new Error(`Jest produced no report in ${zone}:\n${result.stderr}`);
   }
   const statuses = new Map<string, string>();
+  const failures = new Map<string, string>();
   for (const file of report.testResults) {
     const name = relative(testsRoot, file.name);
-    if (file.assertionResults.length === 0) statuses.set(`${name} > (file)`, file.status);
-    for (const a of file.assertionResults) statuses.set(`${name} > ${a.fullName}`, a.status);
+    if (file.assertionResults.length === 0) {
+      statuses.set(`${name} > (file)`, file.status);
+      if (file.message) failures.set(`${name} > (file)`, file.message);
+    }
+    for (const a of file.assertionResults) {
+      statuses.set(`${name} > ${a.fullName}`, a.status);
+      if (a.failureMessages?.length) failures.set(`${name} > ${a.fullName}`, a.failureMessages[0]);
+    }
   }
-  return statuses;
+  return { statuses, failures };
 }
 
 const { rewrites, files, total } = await rewriteCopy();
@@ -165,17 +182,36 @@ const passed = (statuses: Map<string, string>) =>
   [...statuses.values()].filter((s) => s === "passed").length;
 let failed = false;
 for (const zone of zones) {
-  const before = runJest(zone, join(suite, "test"), false);
-  const after = runJest(zone, join(work, "test"), true);
-  const regressions = [...before]
-    .filter(([test, status]) => status === "passed" && after.get(test) !== "passed")
+  const before = runJest(zone, join(suite, "test"), false).statuses;
+  let after = runJest(zone, join(work, "test"), true);
+  const afterPassed = passed(after.statuses);
+  const afterSize = after.statuses.size;
+  let regressions = [...before]
+    .filter(([test, status]) => status === "passed" && after.statuses.get(test) !== "passed")
     .map(([test]) => test);
+  // Some tests depend on the millisecond they start at: badMutable's "Add" freezes the real clock,
+  // and Day.js's add(1, "date") adds a millisecond where moment's adds nothing, which format()
+  // shows when it carries into the next second (2 starts in 1,000). So the files of a regression
+  // run again, twice at most: a regression fails every time.
+  const flaky: string[] = [];
+  for (let retry = 0; retry < 2 && regressions.length > 0; retry++) {
+    const files = [...new Set(regressions.map((test) => test.slice(0, test.indexOf(" > "))))];
+    after = runJest(zone, join(work, "test"), true, files);
+    flaky.push(...regressions.filter((test) => after.statuses.get(test) === "passed"));
+    regressions = regressions.filter((test) => after.statuses.get(test) !== "passed");
+  }
   console.log(
     `${zone.padEnd(20)} ${passed(before)} of ${before.size} tests pass before the rewrites, ` +
-      `${passed(after)} of ${after.size} after` +
+      `${afterPassed + flaky.length} of ${afterSize} after` +
+      (flaky.length === 0 ? "" : ` (${flaky.length} on a second run)`) +
       (regressions.length === 0 ? "" : `: ${regressions.length} regression(s)`)
   );
-  for (const test of regressions) console.log(`  ${test}`);
+  for (const test of flaky) console.log(`  failed once, then passed: ${test}`);
+  for (const test of regressions) {
+    console.log(`  ${test}`);
+    const message = after.failures.get(test);
+    if (message) console.log(message.split("\n").slice(0, 8).join("\n").replace(/^/gm, "    "));
+  }
   if (regressions.length > 0) failed = true;
 }
 console.log(

@@ -180,7 +180,8 @@ of 788) as in Auckland (784 of 788), one fewer from November to mid-March, when 
 standard time and a Day.js test of a repeated wall-clock time fails before and after (the
 `dayjs-tz-parse` difference). The rewritten suite runs on temporal-polyfill, whose
 `Temporal.Now` follows the clock the suite freezes with MockDate; native `Temporal.Now` would not
-(see Limits).
+(see Limits). A test that fails after the rewrites runs again, twice at most, since one of
+Day.js's tests depends on the millisecond it starts at (`packages/dayjs/README.md`).
 
 date-fns's own suite (4.4.0) is vendored the same way in `packages/date-fns/` (`bun run
 sync-date-fns`), and `bun run test:date-fns-suite` runs it on vitest before and after the rewrites,
