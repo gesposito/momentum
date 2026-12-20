@@ -59,7 +59,7 @@ describe("Temporal interop", () => {
     let japanese;
     try {
       japanese = zdt.withCalendar("japanese");
-    } catch (e) {
+    } catch {
       // the basic build of the polyfill only ships the ISO calendar
       return;
     }

@@ -157,7 +157,7 @@ export default class Interval {
         // default to it when parsing end, therefor use setZone: true
         start = DateTime.fromISO(s, { ...restOpts, zone, setZone: true });
         startIsValid = start.isValid;
-      } catch (e) {
+      } catch {
         startIsValid = false;
       }
 
@@ -178,7 +178,7 @@ export default class Interval {
           e
         );
         endIsValid = end.isValid;
-      } catch (e) {
+      } catch {
         endIsValid = false;
       }
 
@@ -267,7 +267,7 @@ export default class Interval {
    * @param unit - the unit (such as 'hours' or 'days') to return the length in.
    */
   length(unit: DurationUnits = "milliseconds"): number {
-    return this.isValid ? this.toDuration(...[unit]).get(unit) : NaN;
+    return this.isValid ? this.toDuration(unit).get(unit) : NaN;
   }
 
   /**

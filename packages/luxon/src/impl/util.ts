@@ -40,7 +40,7 @@ export function isDate(o: unknown): o is Date {
 export function hasRelative(): boolean {
   try {
     return typeof Intl !== "undefined" && !!Intl.RelativeTimeFormat;
-  } catch (e) {
+  } catch {
     return false;
   }
 }
@@ -53,7 +53,7 @@ export function hasLocaleWeekInfo(): boolean {
       ("weekInfo" in Intl.Locale.prototype ||
         "getWeekInfo" in Intl.Locale.prototype)
     );
-  } catch (e) {
+  } catch {
     return false;
   }
 }

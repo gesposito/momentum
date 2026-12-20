@@ -80,7 +80,7 @@ function getCachedRTF(
   locString: string,
   opts: RelativeFormatterOptions = {}
 ): Intl.RelativeTimeFormat {
-  const { base, ...cacheKeyOpts } = opts; // exclude `base` from the options
+  const { base: _base, ...cacheKeyOpts } = opts; // exclude `base` from the options
   const key = JSON.stringify([locString, cacheKeyOpts]);
   let inf = intlRelCache.get(key);
   if (inf === undefined) {
@@ -164,7 +164,7 @@ function parseLocaleString(localeStr: string): [string, string?, string?] {
     try {
       options = getCachedDTF(localeStr).resolvedOptions();
       selectedStr = localeStr;
-    } catch (e) {
+    } catch {
       const smaller = localeStr.substring(0, uIndex);
       options = getCachedDTF(smaller).resolvedOptions();
       selectedStr = smaller;
@@ -263,7 +263,7 @@ export class PolyNumberFormatter {
     this.padTo = opts.padTo || 0;
     this.floor = opts.floor || false;
 
-    const { padTo, floor, ...otherOpts } = opts;
+    const { padTo: _padTo, floor: _floor, ...otherOpts } = opts;
 
     if (!forceSimple || Object.keys(otherOpts).length > 0) {
       const intlOpts: NumberFormatterOptions = { useGrouping: false, ...opts };

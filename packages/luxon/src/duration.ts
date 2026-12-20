@@ -167,7 +167,7 @@ function clone(
 ): Duration {
   // deep merge for vals
   const conf: DurationConfig = {
-    values: clear ? alts.values : { ...dur.values, ...(alts.values || {}) },
+    values: clear ? alts.values : { ...dur.values, ...alts.values },
     loc: dur.loc.clone(alts.loc),
     conversionAccuracy: alts.conversionAccuracy || dur.conversionAccuracy,
     matrix: alts.matrix || dur.matrix,

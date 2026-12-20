@@ -72,7 +72,7 @@ function simple(regex: RegExp): Unit {
 }
 
 function escapeToken(value: string): string {
-  return value.replace(/[\-\[\]{}()*+?.,\\\^$|#\s]/g, "\\$&");
+  return value.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
 }
 
 /**

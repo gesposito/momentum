@@ -45,7 +45,7 @@ const numberingSystemsUTF16: Record<string, [number, number]> = {
 };
 
 const hanidecChars = /* @__PURE__ */ numberingSystems.hanidec
-  .replace(/[\[|\]]/g, "")
+  .replace(/[[|\]]/g, "")
   .split("");
 
 export function parseDigits(str: string): number {

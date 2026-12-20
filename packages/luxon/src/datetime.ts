@@ -88,7 +88,6 @@ import type {
   DateTimeUnitPlural,
   DiffOptions,
   DurationLike,
-  DurationUnit,
   DurationUnits,
   ExplainedFormat,
   GregorianDateTime,

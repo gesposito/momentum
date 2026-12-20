@@ -76,6 +76,8 @@ function retainedPerInstance(
   make: (i: number) => unknown,
   count: number
 ): Retained {
+  // allocated at its full length before the heap is measured
+  // oxlint-disable-next-line unicorn/no-new-array -- count is a length
   const keep: unknown[] = new Array(count).fill(null);
   collectGarbage();
   const bytesBefore = heapBytes(),
@@ -167,7 +169,8 @@ const cacheRows: Record<string, Record<string, string>> = { [cacheLabel]: {} };
 for (const [name, lib] of libs) {
   lib.Settings.resetCaches();
   cacheRows[cacheLabel][name] = retainedByCaches(() => {
-    for (const zone of zones) lib.DateTime.fromMillis(base, { zone }).offset;
+    for (const zone of zones)
+      void lib.DateTime.fromMillis(base, { zone }).offset;
   });
 }
 console.log("retained by zone caches");
