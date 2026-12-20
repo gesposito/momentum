@@ -1,0 +1,40 @@
+# Weekly updates for the Actions pins and the Bun dependencies, each version at
+# least 7 days old, as bunfig.toml's minimumReleaseAge asks of installs.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # the references: luxon 3.7.2 for the parity tests' expectations, and the
+      # Day.js and date-fns releases that packages/dayjs and packages/date-fns
+      # are vendored from, with the versions Day.js's own tests use; they move
+      # with the sync scripts, not alone
+      - dependency-name: "luxon"
+      - dependency-name: "dayjs"
+      - dependency-name: "date-fns"
+      - dependency-name: "@date-fns/tz"
+      - dependency-name: "@date-fns/utc"
+      - dependency-name: "moment"
+      - dependency-name: "moment-timezone"
+      - dependency-name: "mockdate"
+      # the migration tool loads TypeScript 7.0's async API, which 7.1 moves
+      - dependency-name: "typescript"
+        update-types:
+          ["version-update:semver-minor", "version-update:semver-major"]
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
