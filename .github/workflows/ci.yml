@@ -1,5 +1,6 @@
 # The checks of CLAUDE.md's command list, on Linux. mise installs the Node and Bun of mise.toml.
-# Actions are pinned to full commit hashes; the comments name their releases.
+# Actions are pinned to full commit hashes; the comments name their releases. No permissions by
+# default: each job reads the repository's contents and nothing else.
 name: CI
 
 on:
@@ -8,18 +9,20 @@ on:
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # a new push to a pull request stops its superseded run; runs on main finish
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
     name: Format, types, lint and build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,6 +40,8 @@ jobs:
     name: Jest (${{ matrix.script }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -56,6 +61,8 @@ jobs:
     name: bun test
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,6 +78,8 @@ jobs:
     name: Day.js and date-fns suites
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
