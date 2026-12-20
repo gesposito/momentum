@@ -11,6 +11,7 @@
   "engines": {
     "node": ">=20"
   },
+  "packageManager": "bun@1.4.5",
   "scripts": {
     "build": "bun run build:luxon && bun run build:migrate",
     "build:luxon": "bun run --cwd packages/luxon build",
@@ -48,7 +49,7 @@
     "@babel/preset-typescript": "^8.0.7",
     "@date-fns/tz": "1.5.0",
     "@date-fns/utc": "2.1.1",
-    "@types/bun": "^1.4.5",
+    "@types/bun": "1.4.5",
     "babel-jest": "^30.5.2",
     "date-fns": "4.4.0",
     "dayjs": "^1.11.23",
