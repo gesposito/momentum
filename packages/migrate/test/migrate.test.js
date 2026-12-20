@@ -92,6 +92,10 @@ const report = (dir, ...args) => {
   const result = cli("check", dir, "--json", ...args);
   return { status: result.status, ...JSON.parse(result.stdout) };
 };
+// Bun's type check of a project; --no-script, since from the repository root a
+// plain `bun check` runs the package.json script of that name when there is one
+const typecheck = (dir) =>
+  run("bun", ["check", "--no-script", "-p", dir, "--no-pretty"]);
 /** The values a fixture module exports, computed by Bun with momentum or with Temporal. */
 const exportsOf = (dir, file) =>
   JSON.parse(
@@ -182,7 +186,7 @@ describe("local constants in a project that cannot switch completely", () => {
           expect(readFileSync(join(dir, "src", file), "utf8")).toBe(
             expected("locals", file)
           );
-        expect(run("bun", ["check", "-p", dir, "--no-pretty"]).status).toBe(0);
+        expect(typecheck(dir).status).toBe(0);
         expect(values()).toEqual(before);
       } finally {
         rmSync(dir, { recursive: true, force: true });
@@ -231,7 +235,7 @@ describe("a project that can switch completely", () => {
           expect(readFileSync(join(dir, "src", file), "utf8")).toBe(
             expected("complete", file)
           );
-        expect(run("bun", ["check", "-p", dir, "--no-pretty"]).status).toBe(0);
+        expect(typecheck(dir).status).toBe(0);
         expect(exportsOf(dir, "src/app.ts")).toEqual(before);
       } finally {
         rmSync(dir, { recursive: true, force: true });
@@ -300,7 +304,7 @@ describe("a Day.js project", () => {
         expect(readFileSync(join(dir, "src/app.ts"), "utf8")).toBe(
           expected("dayjs", "app.ts")
         );
-        expect(run("bun", ["check", "-p", dir, "--no-pretty"]).status).toBe(0);
+        expect(typecheck(dir).status).toBe(0);
         expect(exportsOf(dir, "src/app.ts")).toEqual(before);
       } finally {
         rmSync(dir, { recursive: true, force: true });
@@ -354,7 +358,7 @@ describe("a date-fns project", () => {
         expect(readFileSync(join(dir, "src/app.ts"), "utf8")).toBe(
           expected("date-fns", "app.ts")
         );
-        expect(run("bun", ["check", "-p", dir, "--no-pretty"]).status).toBe(0);
+        expect(typecheck(dir).status).toBe(0);
         expect(exportsOf(dir, "src/app.ts")).toEqual(before);
       } finally {
         rmSync(dir, { recursive: true, force: true });
