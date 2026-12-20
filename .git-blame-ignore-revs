@@ -3,3 +3,6 @@
 
 # style: format the code with bun fmt
 7b380a2b6ee42efddb2260af9229cd309f891968
+
+# style: format the code with bun fmt at 80 columns
+d1d761acd0830efd8042d468497b645731523e53
