@@ -1,4 +1,10 @@
-import { hasLocaleWeekInfo, hasRelative, padStart, roundTo, validateWeekSettings } from "./util.js";
+import {
+  hasLocaleWeekInfo,
+  hasRelative,
+  padStart,
+  roundTo,
+  validateWeekSettings,
+} from "./util.js";
 import * as English from "./english.js";
 import Settings from "../settings.js";
 import DateTime from "../datetime.js";
@@ -12,7 +18,8 @@ export interface NumberFormatterOptions extends Intl.NumberFormatOptions {
   forceSimple?: boolean;
 }
 
-export interface RelativeFormatterOptions extends Intl.RelativeTimeFormatOptions {
+export interface RelativeFormatterOptions
+  extends Intl.RelativeTimeFormatOptions {
   base?: unknown;
 }
 
@@ -27,7 +34,10 @@ export interface LocaleCloneOptions {
 // todo - remap caching
 
 const intlLFCache = /* @__PURE__ */ new Map<string, Intl.ListFormat>();
-function getCachedLF(locString: string, opts: Intl.ListFormatOptions = {}): Intl.ListFormat {
+function getCachedLF(
+  locString: string,
+  opts: Intl.ListFormatOptions = {}
+): Intl.ListFormat {
   const key = JSON.stringify([locString, opts]);
   let dtf = intlLFCache.get(key);
   if (!dtf) {
@@ -52,7 +62,10 @@ function getCachedDTF(
 }
 
 const intlNumCache = /* @__PURE__ */ new Map<string, Intl.NumberFormat>();
-function getCachedINF(locString: string, opts: Intl.NumberFormatOptions = {}): Intl.NumberFormat {
+function getCachedINF(
+  locString: string,
+  opts: Intl.NumberFormatOptions = {}
+): Intl.NumberFormat {
   const key = JSON.stringify([locString, opts]);
   let inf = intlNumCache.get(key);
   if (inf === undefined) {
@@ -91,7 +104,9 @@ const intlResolvedOptionsCache = /* @__PURE__ */ new Map<
   string,
   Intl.ResolvedDateTimeFormatOptions
 >();
-function getCachedIntResolvedOptions(locString: string): Intl.ResolvedDateTimeFormatOptions {
+function getCachedIntResolvedOptions(
+  locString: string
+): Intl.ResolvedDateTimeFormatOptions {
   let opts = intlResolvedOptionsCache.get(locString);
   if (opts === undefined) {
     opts = new Intl.DateTimeFormat(locString).resolvedOptions();
@@ -240,7 +255,11 @@ export class PolyNumberFormatter {
   private readonly floor: boolean;
   private readonly inf?: Intl.NumberFormat;
 
-  constructor(intl: string, forceSimple: boolean, opts: NumberFormatterOptions) {
+  constructor(
+    intl: string,
+    forceSimple: boolean,
+    opts: NumberFormatterOptions
+  ) {
     this.padTo = opts.padTo || 0;
     this.floor = opts.floor || false;
 
@@ -248,7 +267,8 @@ export class PolyNumberFormatter {
 
     if (!forceSimple || Object.keys(otherOpts).length > 0) {
       const intlOpts: NumberFormatterOptions = { useGrouping: false, ...opts };
-      if (opts.padTo && opts.padTo > 0) intlOpts.minimumIntegerDigits = opts.padTo;
+      if (opts.padTo && opts.padTo > 0)
+        intlOpts.minimumIntegerDigits = opts.padTo;
       this.inf = getCachedINF(intl, intlOpts);
     }
   }
@@ -291,7 +311,8 @@ export class PolyDateFormatter {
       //    - some do not support Etc/
       //    - < Etc/GMT-14, > Etc/GMT+12, and 30-minute or 45-minute offsets are not part of tzdata
       const gmtOffset = -1 * (dt.offset / 60);
-      const offsetZ = gmtOffset >= 0 ? `Etc/GMT+${gmtOffset}` : `Etc/GMT${gmtOffset}`;
+      const offsetZ =
+        gmtOffset >= 0 ? `Etc/GMT+${gmtOffset}` : `Etc/GMT${gmtOffset}`;
       if (dt.offset !== 0 && IANAZone.create(offsetZ).isValid) {
         z = offsetZ;
         this.dt = dt;
@@ -299,7 +320,8 @@ export class PolyDateFormatter {
         // Not all fixed-offset zones like Etc/+4:30 are present in tzdata so
         // we manually apply the offset and substitute the zone as needed.
         z = "UTC";
-        this.dt = dt.offset === 0 ? dt : dt.setZone("UTC").plus({ minutes: dt.offset });
+        this.dt =
+          dt.offset === 0 ? dt : dt.setZone("UTC").plus({ minutes: dt.offset });
         this.originalZone = dt.zone;
       }
     } else if (dt.zone.type === "system") {
@@ -336,10 +358,13 @@ export class PolyDateFormatter {
     if (this.originalZone) {
       return parts.map((part) => {
         if (part.type === "timeZoneName") {
-          const offsetName = (this.originalZone as Zone).offsetName(this.dt.ts, {
-            locale: this.dt.locale ?? undefined,
-            format: this.opts.timeZoneName as "short" | "long" | undefined,
-          });
+          const offsetName = (this.originalZone as Zone).offsetName(
+            this.dt.ts,
+            {
+              locale: this.dt.locale ?? undefined,
+              format: this.opts.timeZoneName as "short" | "long" | undefined,
+            }
+          );
           return {
             ...part,
             value: offsetName as string,
@@ -364,7 +389,11 @@ export class PolyRelFormatter {
   private readonly opts: RelativeFormatterOptions;
   private readonly rtf?: Intl.RelativeTimeFormat;
 
-  constructor(intl: string, isEnglish: boolean, opts: RelativeFormatterOptions) {
+  constructor(
+    intl: string,
+    isEnglish: boolean,
+    opts: RelativeFormatterOptions
+  ) {
     this.opts = { style: "long", ...opts };
     if (!isEnglish && hasRelative()) {
       this.rtf = getCachedRTF(intl, opts);
@@ -375,7 +404,12 @@ export class PolyRelFormatter {
     if (this.rtf) {
       return this.rtf.format(count, unit as Intl.RelativeTimeFormatUnit);
     } else {
-      return English.formatRelativeTime(unit, count, this.opts.numeric, this.opts.style !== "long");
+      return English.formatRelativeTime(
+        unit,
+        count,
+        this.opts.numeric,
+        this.opts.style !== "long"
+      );
     }
   }
 
@@ -420,8 +454,15 @@ export default class Locale {
     const localeR = specifiedLocale || (defaultToEN ? "en-US" : systemLocale());
     const numberingSystemR = numberingSystem || Settings.defaultNumberingSystem;
     const outputCalendarR = outputCalendar || Settings.defaultOutputCalendar;
-    const weekSettingsR = validateWeekSettings(weekSettings) || Settings.defaultWeekSettings;
-    return new Locale(localeR, numberingSystemR, outputCalendarR, weekSettingsR, specifiedLocale);
+    const weekSettingsR =
+      validateWeekSettings(weekSettings) || Settings.defaultWeekSettings;
+    return new Locale(
+      localeR,
+      numberingSystemR,
+      outputCalendarR,
+      weekSettingsR,
+      specifiedLocale
+    );
   }
 
   static resetCache(): void {
@@ -448,8 +489,14 @@ export default class Locale {
   readonly weekSettings: WeekSettings | null;
   readonly intl: string;
   private readonly specifiedLocale: string | null | undefined;
-  private weekdaysCache: { format: Record<string, string[]>; standalone: Record<string, string[]> };
-  private monthsCache: { format: Record<string, string[]>; standalone: Record<string, string[]> };
+  private weekdaysCache: {
+    format: Record<string, string[]>;
+    standalone: Record<string, string[]>;
+  };
+  private monthsCache: {
+    format: Record<string, string[]>;
+    standalone: Record<string, string[]>;
+  };
   private meridiemCache: string[] | null;
   private eraCache: Record<string, string[]>;
   private fastNumbersCached: boolean | null;
@@ -461,13 +508,18 @@ export default class Locale {
     weekSettings: WeekSettings | null,
     specifiedLocale: string | null | undefined
   ) {
-    const [parsedLocale, parsedNumberingSystem, parsedOutputCalendar] = parseLocaleString(locale);
+    const [parsedLocale, parsedNumberingSystem, parsedOutputCalendar] =
+      parseLocaleString(locale);
 
     this.locale = parsedLocale;
     this.numberingSystem = numbering || parsedNumberingSystem || null;
     this.outputCalendar = outputCalendar || parsedOutputCalendar || null;
     this.weekSettings = weekSettings;
-    this.intl = intlConfigString(this.locale, this.numberingSystem, this.outputCalendar);
+    this.intl = intlConfigString(
+      this.locale,
+      this.numberingSystem,
+      this.outputCalendar
+    );
 
     this.weekdaysCache = { format: {}, standalone: {} };
     this.monthsCache = { format: {}, standalone: {} };
@@ -521,7 +573,8 @@ export default class Locale {
       // Workaround for "ja" locale: formatToParts does not label all parts of the month
       // as "month" and for this locale there is no difference between "format" and "non-format".
       // As such, just use format() instead of formatToParts() and take the whole string
-      const monthSpecialCase = this.intl === "ja" || this.intl.startsWith("ja-");
+      const monthSpecialCase =
+        this.intl === "ja" || this.intl.startsWith("ja-");
       format = format && !monthSpecialCase;
       const intl: Intl.DateTimeFormatOptions = format
           ? { month: length, day: "numeric" }
@@ -566,10 +619,14 @@ export default class Locale {
         // In theory there could be aribitrary day periods. We're gonna assume there are exactly two
         // for AM and PM. This is probably wrong, but it's makes parsing way easier.
         if (!this.meridiemCache) {
-          const intl: Intl.DateTimeFormatOptions = { hour: "numeric", hourCycle: "h12" };
-          this.meridiemCache = [DateTime.utc(2016, 11, 13, 9), DateTime.utc(2016, 11, 13, 19)].map(
-            (dt) => this.extract(dt, intl, "dayperiod") as string
-          );
+          const intl: Intl.DateTimeFormatOptions = {
+            hour: "numeric",
+            hourCycle: "h12",
+          };
+          this.meridiemCache = [
+            DateTime.utc(2016, 11, 13, 9),
+            DateTime.utc(2016, 11, 13, 19),
+          ].map((dt) => this.extract(dt, intl, "dayperiod") as string);
         }
 
         return this.meridiemCache;
@@ -584,16 +641,21 @@ export default class Locale {
       // This is problematic. Different calendars are going to define eras totally differently. What I need is the minimum set of dates
       // to definitely enumerate them.
       if (!this.eraCache[length]) {
-        this.eraCache[length] = [DateTime.utc(-40, 1, 1), DateTime.utc(2017, 1, 1)].map(
-          (dt) => this.extract(dt, intl, "era") as string
-        );
+        this.eraCache[length] = [
+          DateTime.utc(-40, 1, 1),
+          DateTime.utc(2017, 1, 1),
+        ].map((dt) => this.extract(dt, intl, "era") as string);
       }
 
       return this.eraCache[length];
     });
   }
 
-  extract(dt: DateTime, intlOpts: Intl.DateTimeFormatOptions, field: string): string | null {
+  extract(
+    dt: DateTime,
+    intlOpts: Intl.DateTimeFormatOptions,
+    field: string
+  ): string | null {
     const df = this.dtFormatter(dt, intlOpts),
       results = df.formatToParts(),
       matching = results.find((m) => m.type.toLowerCase() === field);
@@ -603,10 +665,17 @@ export default class Locale {
   numberFormatter(opts: NumberFormatterOptions = {}): PolyNumberFormatter {
     // this forcesimple option is never used (the only caller short-circuits on it, but it seems safer to leave)
     // (in contrast, the rest of the condition is used heavily)
-    return new PolyNumberFormatter(this.intl, opts.forceSimple || this.fastNumbers, opts);
+    return new PolyNumberFormatter(
+      this.intl,
+      opts.forceSimple || this.fastNumbers,
+      opts
+    );
   }
 
-  dtFormatter(dt: DateTime, intlOpts: Intl.DateTimeFormatOptions = {}): PolyDateFormatter {
+  dtFormatter(
+    dt: DateTime,
+    intlOpts: Intl.DateTimeFormatOptions = {}
+  ): PolyDateFormatter {
     return new PolyDateFormatter(dt, this.intl, intlOpts);
   }
 

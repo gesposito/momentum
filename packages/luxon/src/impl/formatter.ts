@@ -5,7 +5,12 @@ import type Locale from "./locale.js";
 import type DateTime from "../datetime.js";
 import type Duration from "../duration.js";
 import type Interval from "../interval.js";
-import type { DurationUnit, FormatToken, StringUnitLength, UnitLength } from "../types.js";
+import type {
+  DurationUnit,
+  FormatToken,
+  StringUnitLength,
+  UnitLength,
+} from "../types.js";
 
 export interface FormatterOptions extends Intl.DateTimeFormatOptions {
   forceSimple?: boolean;
@@ -17,7 +22,10 @@ export interface FormatterOptions extends Intl.DateTimeFormatOptions {
   signDisplay?: Intl.NumberFormatOptions["signDisplay"];
 }
 
-function stringifyTokens(splits: FormatToken[], tokenToString: (token: string) => string): string {
+function stringifyTokens(
+  splits: FormatToken[],
+  tokenToString: (token: string) => string
+): string {
   let s = "";
   for (const token of splits) {
     if (token.literal) {
@@ -96,13 +104,18 @@ export default class Formatter {
     }
 
     if (currentFull.length > 0) {
-      splits.push({ literal: bracketed || /^\s+$/.test(currentFull), val: currentFull });
+      splits.push({
+        literal: bracketed || /^\s+$/.test(currentFull),
+        val: currentFull,
+      });
     }
 
     return splits;
   }
 
-  static macroTokenToFormatOpts(token: string): Intl.DateTimeFormatOptions | undefined {
+  static macroTokenToFormatOpts(
+    token: string
+  ): Intl.DateTimeFormatOptions | undefined {
     return macroTokenToFormatOpts[token];
   }
 
@@ -116,7 +129,10 @@ export default class Formatter {
     this.systemLoc = null;
   }
 
-  formatWithSystemDefault(dt: DateTime, opts: Intl.DateTimeFormatOptions): string {
+  formatWithSystemDefault(
+    dt: DateTime,
+    opts: Intl.DateTimeFormatOptions
+  ): string {
     if (this.systemLoc === null) {
       this.systemLoc = this.loc.redefaultToSystem();
     }
@@ -132,11 +148,17 @@ export default class Formatter {
     return this.dtFormatter(dt, opts).format();
   }
 
-  formatDateTimeParts(dt: DateTime, opts?: Intl.DateTimeFormatOptions): Intl.DateTimeFormatPart[] {
+  formatDateTimeParts(
+    dt: DateTime,
+    opts?: Intl.DateTimeFormatOptions
+  ): Intl.DateTimeFormatPart[] {
     return this.dtFormatter(dt, opts).formatToParts();
   }
 
-  formatInterval(interval: Interval, opts?: Intl.DateTimeFormatOptions): string {
+  formatInterval(
+    interval: Interval,
+    opts?: Intl.DateTimeFormatOptions
+  ): string {
     const df = this.dtFormatter(interval.start as DateTime, opts);
     return df.dtf.formatRange(
       (interval.start as DateTime).toJSDate(),
@@ -151,7 +173,11 @@ export default class Formatter {
     return this.dtFormatter(dt, opts).resolvedOptions();
   }
 
-  num(n: number | string, p = 0, signDisplay?: Intl.NumberFormatOptions["signDisplay"]): string {
+  num(
+    n: number | string,
+    p = 0,
+    signDisplay?: Intl.NumberFormatOptions["signDisplay"]
+  ): string {
     // we get some perf out of doing this here, annoyingly
     if (this.opts.forceSimple) {
       return padStart(n, p);
@@ -171,10 +197,14 @@ export default class Formatter {
 
   formatDateTimeFromString(dt: DateTime, fmt: string): string {
     const knownEnglish = this.loc.listingMode() === "en",
-      useDateTimeFormatter = this.loc.outputCalendar && this.loc.outputCalendar !== "gregory",
+      useDateTimeFormatter =
+        this.loc.outputCalendar && this.loc.outputCalendar !== "gregory",
       string = (opts: Intl.DateTimeFormatOptions, extract: string) =>
         this.loc.extract(dt, opts, extract) as string,
-      formatOffset = (opts: { format: "narrow" | "short" | "techie"; allowZ?: boolean }) => {
+      formatOffset = (opts: {
+        format: "narrow" | "short" | "techie";
+        allowZ?: boolean;
+      }) => {
         if (dt.isOffsetFixed && dt.offset === 0 && opts.allowZ) {
           return "Z";
         }
@@ -188,12 +218,19 @@ export default class Formatter {
       month = (length: UnitLength, standalone: boolean) =>
         knownEnglish
           ? English.monthForDateTime(dt, length)
-          : string(standalone ? { month: length } : { month: length, day: "numeric" }, "month"),
+          : string(
+              standalone
+                ? { month: length }
+                : { month: length, day: "numeric" },
+              "month"
+            ),
       weekday = (length: StringUnitLength, standalone: boolean) =>
         knownEnglish
           ? English.weekdayForDateTime(dt, length)
           : string(
-              standalone ? { weekday: length } : { weekday: length, month: "long", day: "numeric" },
+              standalone
+                ? { weekday: length }
+                : { weekday: length, month: "long", day: "numeric" },
               "weekday"
             ),
       maybeMacro = (token: string) => {
@@ -205,7 +242,9 @@ export default class Formatter {
         }
       },
       era = (length: StringUnitLength) =>
-        knownEnglish ? English.eraForDateTime(dt, length) : string({ era: length }, "era"),
+        knownEnglish
+          ? English.eraForDateTime(dt, length)
+          : string({ era: length }, "era"),
       tokenToString = (token: string): string => {
         // Where possible: https://cldr.unicode.org/translation/date-time/date-time-symbols
         switch (token) {
@@ -258,7 +297,10 @@ export default class Formatter {
             }) as string;
           case "ZZZZZ":
             // like Eastern Standard Time
-            return dt.zone.offsetName(dt.ts, { format: "long", locale: this.loc.locale }) as string;
+            return dt.zone.offsetName(dt.ts, {
+              format: "long",
+              locale: this.loc.locale,
+            }) as string;
           // zone
           case "z":
             // like America/New_York
@@ -268,9 +310,13 @@ export default class Formatter {
             return meridiem();
           // dates
           case "d":
-            return useDateTimeFormatter ? string({ day: "numeric" }, "day") : this.num(dt.day);
+            return useDateTimeFormatter
+              ? string({ day: "numeric" }, "day")
+              : this.num(dt.day);
           case "dd":
-            return useDateTimeFormatter ? string({ day: "2-digit" }, "day") : this.num(dt.day, 2);
+            return useDateTimeFormatter
+              ? string({ day: "2-digit" }, "day")
+              : this.num(dt.day, 2);
           // weekdays - standalone
           case "c":
             // like 1
@@ -340,7 +386,9 @@ export default class Formatter {
           // years
           case "y":
             // like 2014
-            return useDateTimeFormatter ? string({ year: "numeric" }, "year") : this.num(dt.year);
+            return useDateTimeFormatter
+              ? string({ year: "numeric" }, "year")
+              : this.num(dt.year);
           case "yy":
             // like 14
             return useDateTimeFormatter
@@ -428,14 +476,22 @@ export default class Formatter {
         }
       },
       tokenToString =
-        (lildur: Duration, info: { isNegativeDuration: boolean; largestUnit: string }) =>
+        (
+          lildur: Duration,
+          info: { isNegativeDuration: boolean; largestUnit: string }
+        ) =>
         (token: string): string => {
           const mapped = tokenToField(token);
           if (mapped) {
             const inversionFactor =
-              info.isNegativeDuration && mapped !== info.largestUnit ? invertLargest : 1;
+              info.isNegativeDuration && mapped !== info.largestUnit
+                ? invertLargest
+                : 1;
             let signDisplay: Intl.NumberFormatOptions["signDisplay"];
-            if (this.opts.signMode === "negativeLargestOnly" && mapped !== info.largestUnit) {
+            if (
+              this.opts.signMode === "negativeLargestOnly" &&
+              mapped !== info.largestUnit
+            ) {
               signDisplay = "never";
             } else if (this.opts.signMode === "all") {
               signDisplay = "always";
@@ -467,7 +523,9 @@ export default class Formatter {
         (found, { literal, val }) => (literal ? found : found.concat(val)),
         []
       ),
-      collapsed = dur.shiftTo(...(realTokens.map(tokenToField).filter((t) => t) as DurationUnit[])),
+      collapsed = dur.shiftTo(
+        ...(realTokens.map(tokenToField).filter((t) => t) as DurationUnit[])
+      ),
       durationInfo = {
         isNegativeDuration: collapsed.valueOf() < 0,
         // this relies on "collapsed" being based on "shiftTo", which builds up the object

@@ -1,5 +1,10 @@
 import { formatOffset, parseZoneInfo } from "../impl/util.js";
-import { isRangeError, normalizeTimeZoneId, offsetAt, resetOffsetCache } from "../impl/temporal.js";
+import {
+  isRangeError,
+  normalizeTimeZoneId,
+  offsetAt,
+  resetOffsetCache,
+} from "../impl/temporal.js";
 import Zone from "../zone.js";
 import type { ZoneOffsetFormat, ZoneOffsetOptions } from "../types.js";
 
@@ -94,7 +99,8 @@ export default class IANAZone extends Zone {
     let normalized = normalizedNameCache.get(zone);
     if (normalized === undefined) {
       const id = normalizeTimeZoneId(zone);
-      normalized = id === null ? null : utcAliases.has(id.toLowerCase()) ? "UTC" : id;
+      normalized =
+        id === null ? null : utcAliases.has(id.toLowerCase()) ? "UTC" : id;
       normalizedNameCache.set(zone, normalized);
     }
     return normalized;
@@ -110,7 +116,9 @@ export default class IANAZone extends Zone {
     // For backwards compatibility we only normalize in casing, otherwise would also normalize something like
     // Etc/GMT to UTC.
     this.zoneName =
-      normalizedName && normalizedName.toLowerCase() === name.toLowerCase() ? normalizedName : name;
+      normalizedName && normalizedName.toLowerCase() === name.toLowerCase()
+        ? normalizedName
+        : name;
   }
 
   /**
@@ -142,7 +150,10 @@ export default class IANAZone extends Zone {
    * @param opts.format - What style of offset to return. Accepts 'long' or 'short'.
    * @param opts.locale - What locale to return the offset name in.
    */
-  override offsetName(ts: number, { format, locale }: ZoneOffsetOptions): string | null {
+  override offsetName(
+    ts: number,
+    { format, locale }: ZoneOffsetOptions
+  ): string | null {
     return parseZoneInfo(ts, format, locale, this.name);
   }
 

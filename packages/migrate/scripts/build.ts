@@ -16,7 +16,12 @@ const result = await Bun.build({
   naming: "cli.js",
   format: "esm",
   target: "node",
-  external: ["typescript", "typescript/*", "temporal-polyfill", "temporal-polyfill/*"],
+  external: [
+    "typescript",
+    "typescript/*",
+    "temporal-polyfill",
+    "temporal-polyfill/*",
+  ],
 });
 if (!result.success) {
   for (const log of result.logs) console.error(log);

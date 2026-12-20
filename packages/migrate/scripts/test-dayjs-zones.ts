@@ -43,7 +43,9 @@ for (const zone of zones) {
     }
   );
   const output = `${result.stdout}${result.stderr}`;
-  console.log(`${zone.padEnd(20)} ${/^Tests:.*$/m.exec(output)?.[0] ?? "no test summary"}`);
+  console.log(
+    `${zone.padEnd(20)} ${/^Tests:.*$/m.exec(output)?.[0] ?? "no test summary"}`
+  );
   if (result.exitCode !== 0) {
     failed = true;
     for (const line of output.split("\n"))

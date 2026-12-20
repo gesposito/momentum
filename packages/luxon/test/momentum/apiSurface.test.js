@@ -21,7 +21,10 @@ test("the public API surface matches Luxon's", () => {
   for (const name of surface.exports) {
     const value = lib[name];
     if (typeof value === "function") {
-      surface[name] = { static: memberNames(value), prototype: memberNames(value.prototype) };
+      surface[name] = {
+        static: memberNames(value),
+        prototype: memberNames(value.prototype),
+      };
     }
   }
   expect(surface).toMatchSnapshot();

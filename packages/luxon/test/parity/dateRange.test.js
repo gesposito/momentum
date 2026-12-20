@@ -14,9 +14,9 @@ describe("the edges of Date's range", () => {
     expect(DateTime.fromMillis(-8.64e15, { zone: "UTC+1" }).toISO()).toBe(
       "-271821-04-20T01:00:00.000+01:00"
     );
-    expect(DateTime.fromMillis(8.64e15, { zone: "America/New_York" }).toISO()).toBe(
-      "+275760-09-12T20:00:00.000-04:00"
-    );
+    expect(
+      DateTime.fromMillis(8.64e15, { zone: "America/New_York" }).toISO()
+    ).toBe("+275760-09-12T20:00:00.000-04:00");
     expect(
       DateTime.fromObject(
         { year: 275760, month: 9, day: 12, hour: 19, minute: 30 },
@@ -30,13 +30,19 @@ describe("the edges of Date's range", () => {
       DateTime.fromMillis(8.64e15, { zone: "UTC+5:30" }),
       DateTime.fromMillis(-8.64e15, { zone: "UTC-1" }),
       DateTime.fromMillis(8.64e15, { zone: "UTC" }).setZone("UTC+1"),
-      DateTime.fromObject({ year: 275760, month: 9, day: 13, hour: 5 }, { zone: "UTC+5:30" }),
+      DateTime.fromObject(
+        { year: 275760, month: 9, day: 13, hour: 5 },
+        { zone: "UTC+5:30" }
+      ),
       DateTime.fromObject(
         { year: 275760, month: 9, day: 12, hour: 20, minute: 30 },
         { zone: "America/New_York" }
       ),
       // the month lands beyond the edge before the hours bring it back
-      DateTime.fromObject({ year: 275760, month: 8, day: 13, hour: 3 }, { zone: "UTC+5:30" }).plus({
+      DateTime.fromObject(
+        { year: 275760, month: 8, day: 13, hour: 3 },
+        { zone: "UTC+5:30" }
+      ).plus({
         months: 1,
         hours: -48,
       }),

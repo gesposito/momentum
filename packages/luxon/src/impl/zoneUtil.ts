@@ -12,7 +12,10 @@ import { isUndefined, isString, isNumber } from "./util.js";
 import { offsetTimeZoneId } from "./temporal.js";
 import type { ZoneLike } from "../types.js";
 
-export function normalizeZone(input: ZoneLike | unknown, defaultZone: Zone): Zone {
+export function normalizeZone(
+  input: ZoneLike | unknown,
+  defaultZone: Zone
+): Zone {
   if (isUndefined(input) || input === null) {
     return defaultZone;
   } else if (input instanceof Zone) {
@@ -20,9 +23,12 @@ export function normalizeZone(input: ZoneLike | unknown, defaultZone: Zone): Zon
   } else if (isString(input)) {
     const lowered = input.toLowerCase();
     if (lowered === "default") return defaultZone;
-    else if (lowered === "local" || lowered === "system") return SystemZone.instance;
-    else if (lowered === "utc" || lowered === "gmt") return FixedOffsetZone.utcInstance;
-    else return FixedOffsetZone.parseSpecifier(lowered) || IANAZone.create(input);
+    else if (lowered === "local" || lowered === "system")
+      return SystemZone.instance;
+    else if (lowered === "utc" || lowered === "gmt")
+      return FixedOffsetZone.utcInstance;
+    else
+      return FixedOffsetZone.parseSpecifier(lowered) || IANAZone.create(input);
   } else if (isNumber(input)) {
     return FixedOffsetZone.instance(input);
   } else if (

@@ -11,7 +11,8 @@ const T = globalThis.Temporal;
 /** Temporal with its clock stopped at `ns` (epoch nanoseconds), in the system zone. */
 export function stoppedAt(ns) {
   const instant = () => T.Instant.fromEpochNanoseconds(ns);
-  const zoned = (zone = T.Now.timeZoneId()) => instant().toZonedDateTimeISO(zone);
+  const zoned = (zone = T.Now.timeZoneId()) =>
+    instant().toZonedDateTimeISO(zone);
   return {
     __proto__: T,
     Now: {
@@ -72,7 +73,8 @@ export function sameAsPlain(short, plain, vars, ns) {
   }
   expect(a).not.toHaveProperty("threw");
   expect(tag(a.value)).toBe(tag(b.value));
-  if (tag(b.value) === "[object Date]") expect(a.value.getTime()).toBe(b.value.getTime());
+  if (tag(b.value) === "[object Date]")
+    expect(a.value.getTime()).toBe(b.value.getTime());
   else if (typeof b.value === "object" && b.value !== null)
     expect(String(a.value)).toBe(String(b.value));
   else expect(a.value).toBe(b.value);

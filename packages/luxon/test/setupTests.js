@@ -23,7 +23,8 @@ expect.extend({
     const replaceNbspReceived = (str) => str.replace(/\s/g, " ");
     const replaceNbspExpected = (str) => str.replace(/\s/g, " ");
 
-    const pass = replaceNbspReceived(received) === replaceNbspExpected(expected);
+    const pass =
+      replaceNbspReceived(received) === replaceNbspExpected(expected);
 
     return {
       pass,

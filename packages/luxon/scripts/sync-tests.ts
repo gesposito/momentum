@@ -36,10 +36,13 @@ function rewriteMatchers(text: string): string {
 
 function toESModule(text: string): string {
   const names: string[] = [];
-  const converted = text.replace(/^exports\.(\w+) = function/gm, (_, name: string) => {
-    names.push(name);
-    return `export function ${name}`;
-  });
+  const converted = text.replace(
+    /^exports\.(\w+) = function/gm,
+    (_, name: string) => {
+      names.push(name);
+      return `export function ${name}`;
+    }
+  );
   return `${converted}\nexport default { ${names.join(", ")} };\n`;
 }
 
@@ -47,7 +50,9 @@ const glob = new Bun.Glob("**/*.js");
 let copied = 0;
 for await (const relative of glob.scan({ cwd: sourceDir })) {
   if (skipped.has(relative)) continue;
-  let text = rewriteMatchers(rewriteImports(await Bun.file(join(sourceDir, relative)).text()));
+  let text = rewriteMatchers(
+    rewriteImports(await Bun.file(join(sourceDir, relative)).text())
+  );
   if (relative === "helpers.js") text = toESModule(text);
   const destination = join(targetDir, relative);
   mkdirSync(dirname(destination), { recursive: true });

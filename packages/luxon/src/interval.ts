@@ -79,12 +79,18 @@ export default class Interval {
    * @param reason - simple string of why this Interval is invalid. Should not contain parameters or anything else data-dependent
    * @param explanation - longer explanation, may include parameters and other useful debugging information
    */
-  static invalid(reason: string | Invalid, explanation: string | null = null): Interval {
+  static invalid(
+    reason: string | Invalid,
+    explanation: string | null = null
+  ): Interval {
     if (!reason) {
-      throw new InvalidArgumentError("need to specify a reason the Interval is invalid");
+      throw new InvalidArgumentError(
+        "need to specify a reason the Interval is invalid"
+      );
     }
 
-    const invalid = reason instanceof Invalid ? reason : new Invalid(reason, explanation);
+    const invalid =
+      reason instanceof Invalid ? reason : new Invalid(reason, explanation);
 
     if (Settings.throwOnInvalid) {
       throw new InvalidIntervalError(invalid);
@@ -164,7 +170,13 @@ export default class Interval {
           zone: startIsValid ? (start as DateTime).zone : zone,
           setZone: true,
         };
-        end = parseDataToDateTime(vals, parsedZone, endParseOpts, "ISO 8601 Interval end", e);
+        end = parseDataToDateTime(
+          vals,
+          parsedZone,
+          endParseOpts,
+          "ISO 8601 Interval end",
+          e
+        );
         endIsValid = end.isValid;
       } catch (e) {
         endIsValid = false;
@@ -194,7 +206,10 @@ export default class Interval {
         }
       }
     }
-    return Interval.invalid("unparsable", `the input "${text}" can't be parsed as ISO 8601`);
+    return Interval.invalid(
+      "unparsable",
+      `the input "${text}" can't be parsed as ISO 8601`
+    );
   }
 
   /**
@@ -274,7 +289,8 @@ export default class Interval {
     }
     end = end.startOf(unit, opts);
     return (
-      Math.floor(end.diff(start, unit).get(unit)) + (end.valueOf() !== this.e.valueOf() ? 1 : 0)
+      Math.floor(end.diff(start, unit).get(unit)) +
+      (end.valueOf() !== this.e.valueOf() ? 1 : 0)
     );
   }
 
@@ -286,7 +302,9 @@ export default class Interval {
     if (!this.isValid) return false;
     // For an empty interval, compare the endpoints directly so that endpoints
     // in different zones (with differing local unit values) are respected.
-    return this.isEmpty() ? this.s.hasSame(this.e, unit) : this.e.minus(1).hasSame(this.s, unit);
+    return this.isEmpty()
+      ? this.s.hasSame(this.e, unit)
+      : this.e.minus(1).hasSame(this.s, unit);
   }
 
   /**
@@ -501,7 +519,10 @@ export default class Interval {
         { time: i.s, type: "s" },
         { time: i.e, type: "e" },
       ]),
-      flattened = Array.prototype.concat(...ends) as { time: DateTime; type: string }[],
+      flattened = Array.prototype.concat(...ends) as {
+        time: DateTime;
+        type: string;
+      }[],
       arr = flattened.sort((a, b) => +a.time - +b.time);
 
     for (const i of arr) {
@@ -573,7 +594,9 @@ export default class Interval {
     opts: LocaleOptions = {}
   ): string {
     return this.isValid
-      ? Formatter.create(this.s.loc.clone(opts), formatOpts).formatInterval(this)
+      ? Formatter.create(this.s.loc.clone(opts), formatOpts).formatInterval(
+          this
+        )
       : INVALID;
   }
 
@@ -618,7 +641,10 @@ export default class Interval {
    * @param opts.separator - A separator to place between the start and end
    * representations.
    */
-  toFormat(dateFormat: string, { separator = " – " }: { separator?: string } = {}): string {
+  toFormat(
+    dateFormat: string,
+    { separator = " – " }: { separator?: string } = {}
+  ): string {
     if (!this.isValid) return INVALID;
     return `${this.s.toFormat(dateFormat)}${separator}${this.e.toFormat(dateFormat)}`;
   }
@@ -634,7 +660,10 @@ export default class Interval {
    * @example Interval.fromDateTimes(dt1, dt2).toDuration(['hours', 'minutes', 'seconds']).toObject() //=> { hours: 24, minutes: 34, seconds: 49.257 }
    * @example Interval.fromDateTimes(dt1, dt2).toDuration('seconds').toObject() //=> { seconds: 88489.257 }
    */
-  toDuration(unit?: DurationUnits | DurationUnits[], opts?: DiffOptions): Duration {
+  toDuration(
+    unit?: DurationUnits | DurationUnits[],
+    opts?: DiffOptions
+  ): Duration {
     if (!this.isValid) {
       return Duration.invalid(this.invalidReason as string);
     }

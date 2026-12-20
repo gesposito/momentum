@@ -17,7 +17,8 @@ if (process.env.MOMENTUM_TEMPORAL === "polyfill") {
 const momentum = await import("../build/momentum.js").catch(() => {
   throw new Error("build/momentum.js is missing; run `bun run build` first");
 });
-if (process.env.MOMENTUM_TEMPORAL_NATIVE === "false") momentum.Settings.temporalNative = false;
+if (process.env.MOMENTUM_TEMPORAL_NATIVE === "false")
+  momentum.Settings.temporalNative = false;
 console.log(
   `momentum core: ${momentum.Settings.temporalNative ? "Temporal-native" : "Luxon's algorithms"}\n`
 );
@@ -35,35 +36,55 @@ function dateTimeCases({ DateTime, Settings }: Lib): [string, () => unknown][] {
   const formatParser = DateTime.buildFormatParser("yyyy/MM/dd HH:mm:ss.SSS");
   return [
     ["DateTime.now", () => DateTime.now()],
-    ["DateTime.fromObject with locale", () => DateTime.fromObject({}, { locale: "fr" })],
+    [
+      "DateTime.fromObject with locale",
+      () => DateTime.fromObject({}, { locale: "fr" }),
+    ],
     ["DateTime.local with numbers", () => DateTime.local(2017, 5, 15)],
     [
       "DateTime.local with numbers and zone",
-      () => DateTime.local(2017, 5, 15, 11, 7, 35, { zone: "America/New_York" }),
+      () =>
+        DateTime.local(2017, 5, 15, 11, 7, 35, { zone: "America/New_York" }),
     ],
     ["DateTime.fromISO", () => DateTime.fromISO("1982-05-25T09:10:11.445Z")],
     ["DateTime.fromSQL", () => DateTime.fromSQL("2016-05-14 10:23:54.2346")],
     [
       "DateTime.fromFormat",
-      () => DateTime.fromFormat("1982/05/25 09:10:11.445", "yyyy/MM/dd HH:mm:ss.SSS"),
+      () =>
+        DateTime.fromFormat(
+          "1982/05/25 09:10:11.445",
+          "yyyy/MM/dd HH:mm:ss.SSS"
+        ),
     ],
     [
       "DateTime.fromFormat with zone",
       () =>
-        DateTime.fromFormat("1982/05/25 09:10:11.445", "yyyy/MM/dd HH:mm:ss.SSS", {
-          zone: "America/Los_Angeles",
-        }),
+        DateTime.fromFormat(
+          "1982/05/25 09:10:11.445",
+          "yyyy/MM/dd HH:mm:ss.SSS",
+          {
+            zone: "America/Los_Angeles",
+          }
+        ),
     ],
     [
       "DateTime.fromFormatParser",
-      () => DateTime.fromFormatParser("1982/05/25 09:10:11.445", formatParser as never),
+      () =>
+        DateTime.fromFormatParser(
+          "1982/05/25 09:10:11.445",
+          formatParser as never
+        ),
     ],
     [
       "DateTime.fromFormatParser with zone",
       () =>
-        DateTime.fromFormatParser("1982/05/25 09:10:11.445", formatParser as never, {
-          zone: "America/Los_Angeles",
-        }),
+        DateTime.fromFormatParser(
+          "1982/05/25 09:10:11.445",
+          formatParser as never,
+          {
+            zone: "America/Los_Angeles",
+          }
+        ),
     ],
     ["DateTime#setZone", () => dt.setZone("America/Los_Angeles")],
     ["DateTime#toFormat", () => dt.toFormat("yyyy-MM-dd")],
@@ -75,7 +96,10 @@ function dateTimeCases({ DateTime, Settings }: Lib): [string, () => unknown][] {
         Settings.resetCaches();
       },
     ],
-    ["DateTime#format in german", () => dt.setLocale("de-De").toFormat("d. LLL. HH:mm")],
+    [
+      "DateTime#format in german",
+      () => dt.setLocale("de-De").toFormat("d. LLL. HH:mm"),
+    ],
     [
       "DateTime#format in german and no-cache",
       () => {
@@ -94,7 +118,10 @@ function dateTimeCases({ DateTime, Settings }: Lib): [string, () => unknown][] {
     // not in Luxon's suite: these read the fields of a fresh DateTime, which the Temporal-native
     // core derives only when they are read
     ["DateTime.now().toISO()", () => DateTime.now().toISO()],
-    ["DateTime.fromISO().toISO()", () => DateTime.fromISO("1982-05-25T09:10:11.445Z").toISO()],
+    [
+      "DateTime.fromISO().toISO()",
+      () => DateTime.fromISO("1982-05-25T09:10:11.445Z").toISO(),
+    ],
     ["DateTime#setZone().hour", () => dt.setZone("America/Los_Angeles").hour],
   ];
 }
@@ -103,11 +130,20 @@ function infoCases({ DateTime, Info }: Lib): [string, () => unknown][] {
   // both libraries keep the Locale object on the DateTime as `loc`
   const locale = (DateTime.now() as unknown as { loc: unknown }).loc as never;
   return [
-    ["Info.months with existing locale", () => Info.months("long", { locObj: locale })],
+    [
+      "Info.months with existing locale",
+      () => Info.months("long", { locObj: locale }),
+    ],
     ["Info.months", () => Info.months("long")],
-    ["Info.monthsFormat with existing locale", () => Info.monthsFormat("long", { locObj: locale })],
+    [
+      "Info.monthsFormat with existing locale",
+      () => Info.monthsFormat("long", { locObj: locale }),
+    ],
     ["Info.monthsFormat", () => Info.monthsFormat("long")],
-    ["Info.weekdays with existing locale", () => Info.weekdays("long", { locObj: locale })],
+    [
+      "Info.weekdays with existing locale",
+      () => Info.weekdays("long", { locObj: locale }),
+    ],
     ["Info.weekdays", () => Info.weekdays("long")],
     [
       "Info.weekdaysFormat with existing locale",

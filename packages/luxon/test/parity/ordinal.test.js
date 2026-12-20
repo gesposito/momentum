@@ -16,7 +16,9 @@ describe("setting the ordinal", () => {
 
   test("rolls past the end of the year, however far", () => {
     expect(dt.set({ ordinal: 400 }).toISO()).toBe("2018-02-04T09:00:00.000Z");
-    expect(DateTime.utc(1000).set({ ordinal: 1e8 }).toISO()).toBe("+274790-09-13T00:00:00.000Z");
+    expect(DateTime.utc(1000).set({ ordinal: 1e8 }).toISO()).toBe(
+      "+274790-09-13T00:00:00.000Z"
+    );
   });
 
   test("rejects ordinals of 0 or less", () => {

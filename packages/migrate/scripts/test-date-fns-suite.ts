@@ -15,7 +15,13 @@
 //
 // The rewritten copy stays in packages/date-fns/.rewritten for inspection.
 
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join, relative } from "node:path";
 import { API } from "typescript/unstable/async";
 import { analyze, defaultModules, selectRewrites } from "../src/analyze.js";
@@ -28,7 +34,9 @@ const vendored = join(root, "packages/date-fns");
 const source = join(vendored, "core/src");
 const work = join(vendored, ".rewritten");
 const zones =
-  process.argv.length > 2 ? process.argv.slice(2) : ["America/New_York", "Pacific/Auckland"];
+  process.argv.length > 2
+    ? process.argv.slice(2)
+    : ["America/New_York", "Pacific/Auckland"];
 
 /** The package's entry points, as the sources under `src` (one tree per run, so modules are shared). */
 const entryPoints = (src: string) => ({
@@ -40,7 +48,11 @@ const entryPoints = (src: string) => ({
 });
 
 /** Copies the suite into packages/date-fns/.rewritten and applies the exact rewrites, file by file. */
-async function rewriteCopy(): Promise<{ rewrites: number; files: number; total: number }> {
+async function rewriteCopy(): Promise<{
+  rewrites: number;
+  files: number;
+  total: number;
+}> {
   rmSync(work, { recursive: true, force: true });
   mkdirSync(join(work, ".tsconfigs"), { recursive: true });
   cpSync(source, join(work, "src"), { recursive: true });
@@ -50,7 +62,9 @@ async function rewriteCopy(): Promise<{ rewrites: number; files: number; total: 
       'import { Temporal } from "temporal-polyfill/implementation";\n' +
       "(globalThis as { Temporal?: unknown }).Temporal = Temporal;\n"
   );
-  const tests = [...new Bun.Glob("**/test.ts").scanSync({ cwd: join(work, "src") })].sort();
+  const tests = [
+    ...new Bun.Glob("**/test.ts").scanSync({ cwd: join(work, "src") }),
+  ].sort();
   const configs = tests.map((t, i) => {
     const config = join(work, ".tsconfigs", `${i}.json`);
     writeFileSync(
@@ -87,7 +101,8 @@ async function rewriteCopy(): Promise<{ rewrites: number; files: number; total: 
     try {
       for (let i = start; i < Math.min(start + batch, tests.length); i++) {
         const project = snapshot.getProject(configs[i]);
-        if (project === undefined) throw new Error(`TypeScript could not load ${configs[i]}`);
+        if (project === undefined)
+          throw new Error(`TypeScript could not load ${configs[i]}`);
         const path = join(work, "src", tests[i]);
         const loaded: LoadedProject = {
           api,
@@ -108,7 +123,9 @@ async function rewriteCopy(): Promise<{ rewrites: number; files: number; total: 
             files++;
           }
         }
-        rewrites += uses.filter((u) => u.kind !== "implicit" && u.kind !== "escape").length;
+        rewrites += uses.filter(
+          (u) => u.kind !== "implicit" && u.kind !== "escape"
+        ).length;
       }
     } finally {
       await api.close();
@@ -118,7 +135,11 @@ async function rewriteCopy(): Promise<{ rewrites: number; files: number; total: 
 }
 
 /** Runs the suite under `dir` in a zone; the status of each test, by file and name. */
-function runVitest(zone: string, dir: string, rewritten: boolean): Map<string, string> {
+function runVitest(
+  zone: string,
+  dir: string,
+  rewritten: boolean
+): Map<string, string> {
   const label = `${rewritten ? "after" : "before"}-${zone.replace("/", "_")}`;
   const output = join(work, `${label}.json`);
   const config = join(work, `vitest.${label}.config.ts`);
@@ -167,19 +188,25 @@ ${Object.entries(entryPoints(dir))
   try {
     report = JSON.parse(readFileSync(output, "utf8"));
   } catch {
-    throw new Error(`vitest produced no report in ${zone}:\n${result.stderr}\n${result.stdout}`);
+    throw new Error(
+      `vitest produced no report in ${zone}:\n${result.stderr}\n${result.stdout}`
+    );
   }
   const statuses = new Map<string, string>();
   for (const file of report.testResults) {
     const name = relative(dir, file.name);
-    if (file.assertionResults.length === 0) statuses.set(`${name} > (file)`, file.status);
-    for (const a of file.assertionResults) statuses.set(`${name} > ${a.fullName}`, a.status);
+    if (file.assertionResults.length === 0)
+      statuses.set(`${name} > (file)`, file.status);
+    for (const a of file.assertionResults)
+      statuses.set(`${name} > ${a.fullName}`, a.status);
   }
   return statuses;
 }
 
 const { rewrites, files, total } = await rewriteCopy();
-console.log(`${rewrites} rewrites in ${files} of ${total} files, with invalid-throws accepted`);
+console.log(
+  `${rewrites} rewrites in ${files} of ${total} files, with invalid-throws accepted`
+);
 const passed = (statuses: Map<string, string>) =>
   [...statuses.values()].filter((s) => s === "passed").length;
 let failed = false;
@@ -187,7 +214,9 @@ for (const zone of zones) {
   const before = runVitest(zone, source, false);
   const after = runVitest(zone, join(work, "src"), true);
   const broken = [...before]
-    .filter(([test, status]) => status === "passed" && after.get(test) !== "passed")
+    .filter(
+      ([test, status]) => status === "passed" && after.get(test) !== "passed"
+    )
     .map(([test]) => test);
   // the accepted invalid-throws difference: a test that passes an Invalid Date now sees a throw
   const invalid = broken.filter((test) => /invalid/i.test(test));
@@ -202,6 +231,8 @@ for (const zone of zones) {
   if (regressions.length > 0) failed = true;
 }
 console.log(
-  failed ? "FAILED: the rewrites break tests that passed" : "OK: every passing test still passes"
+  failed
+    ? "FAILED: the rewrites break tests that passed"
+    : "OK: every passing test still passes"
 );
 process.exit(failed ? 1 : 0);

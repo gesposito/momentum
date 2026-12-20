@@ -34,7 +34,11 @@ const skipped = new Set(["fp/_lib/convertToFP/test.ts"]);
 function entryPoint(fromDir: string, specifier: string): string | null {
   // the directory of the imported module, relative to src/
   const target = relative(".", join(fromDir, dirname(specifier))).split("/");
-  if (!/\/index\.ts$|\/types\.ts$/.test(specifier) && specifier !== "./index.ts") return null;
+  if (
+    !/\/index\.ts$|\/types\.ts$/.test(specifier) &&
+    specifier !== "./index.ts"
+  )
+    return null;
   if (specifier.endsWith("/types.ts")) return "date-fns"; // the root exports every type
   if (target[0] === "_lib" || target.includes("_lib")) return null;
   if (target[0] === "locale") return "date-fns/locale";

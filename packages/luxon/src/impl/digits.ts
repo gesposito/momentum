@@ -44,7 +44,9 @@ const numberingSystemsUTF16: Record<string, [number, number]> = {
   tibt: [3872, 3881],
 };
 
-const hanidecChars = /* @__PURE__ */ numberingSystems.hanidec.replace(/[\[|\]]/g, "").split("");
+const hanidecChars = /* @__PURE__ */ numberingSystems.hanidec
+  .replace(/[\[|\]]/g, "")
+  .split("");
 
 export function parseDigits(str: string): number {
   const value = parseInt(str, 10);

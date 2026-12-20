@@ -7,7 +7,9 @@ export default {
     "^.+\\.[jt]s$": ["babel-jest", { rootMode: "upward" }],
   },
   // temporal-polyfill ships ESM only; let babel turn it into CJS for Jest's module system
-  transformIgnorePatterns: ["/node_modules/(?!temporal-polyfill|temporal-spec|temporal-utils)"],
+  transformIgnorePatterns: [
+    "/node_modules/(?!temporal-polyfill|temporal-spec|temporal-utils)",
+  ],
   moduleNameMapper: {
     "^(\\.{1,2}/.*)\\.js$": "$1",
   },

@@ -82,7 +82,11 @@ export default function (
   units: DurationUnit[],
   opts: DurationOptions
 ): Duration {
-  let [cursor, results, highWater, lowestOrder] = highOrderDiffs(earlier, later, units);
+  let [cursor, results, highWater, lowestOrder] = highOrderDiffs(
+    earlier,
+    later,
+    units
+  );
 
   const remainingMillis = later.valueOf() - cursor.valueOf();
 
@@ -98,7 +102,8 @@ export default function (
     if (highWater !== cursor) {
       results[lowestOrder as DurationUnit] =
         (results[lowestOrder as DurationUnit] || 0) +
-        remainingMillis / ((highWater as DateTime).valueOf() - cursor.valueOf());
+        remainingMillis /
+          ((highWater as DateTime).valueOf() - cursor.valueOf());
     }
   }
 

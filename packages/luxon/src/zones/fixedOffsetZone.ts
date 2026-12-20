@@ -24,7 +24,9 @@ export default class FixedOffsetZone extends Zone {
    * @param offset - The offset in minutes
    */
   static instance(offset: number): FixedOffsetZone {
-    return offset === 0 ? FixedOffsetZone.utcInstance : new FixedOffsetZone(offset);
+    return offset === 0
+      ? FixedOffsetZone.utcInstance
+      : new FixedOffsetZone(offset);
   }
 
   /**
@@ -66,7 +68,9 @@ export default class FixedOffsetZone extends Zone {
    * All fixed zones' names always start with "UTC" (plus optional offset)
    */
   override get name(): string {
-    return this.fixed === 0 ? "UTC" : `UTC${formatOffset(this.fixed, "narrow")}`;
+    return this.fixed === 0
+      ? "UTC"
+      : `UTC${formatOffset(this.fixed, "narrow")}`;
   }
 
   /**
@@ -121,7 +125,10 @@ export default class FixedOffsetZone extends Zone {
    * @param otherZone - the zone to compare
    */
   override equals(otherZone: Zone): boolean {
-    return otherZone.type === "fixed" && (otherZone as FixedOffsetZone).fixed === this.fixed;
+    return (
+      otherZone.type === "fixed" &&
+      (otherZone as FixedOffsetZone).fixed === this.fixed
+    );
   }
 
   /**

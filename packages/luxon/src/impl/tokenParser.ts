@@ -1,4 +1,10 @@
-import { parseMillis, isUndefined, untruncateYear, signedOffset, hasOwnProperty } from "./util.js";
+import {
+  parseMillis,
+  isUndefined,
+  untruncateYear,
+  signedOffset,
+  hasOwnProperty,
+} from "./util.js";
 import Formatter from "./formatter.js";
 import FixedOffsetZone from "../zones/fixedOffsetZone.js";
 import IANAZone from "../zones/IANAZone.js";
@@ -7,7 +13,11 @@ import { digitRegex, parseDigits } from "./digits.js";
 import { ConflictingSpecificationError } from "../errors.js";
 import type Locale from "./locale.js";
 import type Zone from "../zone.js";
-import type { DateObjectUnits, ExplainedFormat, FormatToken } from "../types.js";
+import type {
+  DateObjectUnits,
+  ExplainedFormat,
+  FormatToken,
+} from "../types.js";
 
 const MISSING_FTP = "missing Intl.DateTimeFormat.formatToParts support";
 
@@ -46,7 +56,9 @@ function oneOf(strings: string[] | null, startIndex: number): Unit | null {
     return {
       regex: RegExp(strings.map(fixListRegex).join("|")),
       deser: ([s]) =>
-        strings.findIndex((i) => stripInsensitivities(s) === stripInsensitivities(i)) + startIndex,
+        strings.findIndex(
+          (i) => stripInsensitivities(s) === stripInsensitivities(i)
+        ) + startIndex,
     };
   }
 }
@@ -192,9 +204,15 @@ function unitForToken(token: FormatToken, loc: Locale): Unit {
         // offset/zone
         case "Z":
         case "ZZ":
-          return offset(new RegExp(`([+-]${oneOrTwo.source})(?::(${two.source}))?`), 2);
+          return offset(
+            new RegExp(`([+-]${oneOrTwo.source})(?::(${two.source}))?`),
+            2
+          );
         case "ZZZ":
-          return offset(new RegExp(`([+-]${oneOrTwo.source})(${two.source})?`), 2);
+          return offset(
+            new RegExp(`([+-]${oneOrTwo.source})(${two.source})?`),
+            2
+          );
         // we don't support ZZZZ (PST) or ZZZZZ (Pacific Standard Time) in parsing
         // because we don't have any way to figure out what they are
         case "z":
@@ -219,48 +237,49 @@ function unitForToken(token: FormatToken, loc: Locale): Unit {
   return unit;
 }
 
-const partTypeStyleToTokenVal: Record<string, string | Record<string, string>> = {
-  year: {
-    "2-digit": "yy",
-    numeric: "yyyyy",
-  },
-  month: {
-    numeric: "M",
-    "2-digit": "MM",
-    short: "MMM",
-    long: "MMMM",
-  },
-  day: {
-    numeric: "d",
-    "2-digit": "dd",
-  },
-  weekday: {
-    short: "EEE",
-    long: "EEEE",
-  },
-  dayperiod: "a",
-  dayPeriod: "a",
-  hour12: {
-    numeric: "h",
-    "2-digit": "hh",
-  },
-  hour24: {
-    numeric: "H",
-    "2-digit": "HH",
-  },
-  minute: {
-    numeric: "m",
-    "2-digit": "mm",
-  },
-  second: {
-    numeric: "s",
-    "2-digit": "ss",
-  },
-  timeZoneName: {
-    long: "ZZZZZ",
-    short: "ZZZ",
-  },
-};
+const partTypeStyleToTokenVal: Record<string, string | Record<string, string>> =
+  {
+    year: {
+      "2-digit": "yy",
+      numeric: "yyyyy",
+    },
+    month: {
+      numeric: "M",
+      "2-digit": "MM",
+      short: "MMM",
+      long: "MMMM",
+    },
+    day: {
+      numeric: "d",
+      "2-digit": "dd",
+    },
+    weekday: {
+      short: "EEE",
+      long: "EEEE",
+    },
+    dayperiod: "a",
+    dayPeriod: "a",
+    hour12: {
+      numeric: "h",
+      "2-digit": "hh",
+    },
+    hour24: {
+      numeric: "H",
+      "2-digit": "HH",
+    },
+    minute: {
+      numeric: "m",
+      "2-digit": "mm",
+    },
+    second: {
+      numeric: "s",
+      "2-digit": "ss",
+    },
+    timeZoneName: {
+      long: "ZZZZZ",
+      short: "ZZZ",
+    },
+  };
 
 function tokenForPart(
   part: Intl.DateTimeFormatPart,
@@ -314,11 +333,17 @@ function tokenForPart(
 }
 
 function buildRegex(units: Unit[]): [string, Unit[]] {
-  const re = units.map((u) => u.regex).reduce((f, r) => `${f}(${r.source})`, "");
+  const re = units
+    .map((u) => u.regex)
+    .reduce((f, r) => `${f}(${r.source})`, "");
   return [`^${re}$`, units];
 }
 
-function match(input: string, regex: RegExp, handlers: Unit[]): [RegExpMatchArray | null, Matches] {
+function match(
+  input: string,
+  regex: RegExp,
+  handlers: Unit[]
+): [RegExpMatchArray | null, Matches] {
   const matches = input.match(regex);
 
   if (matches) {
@@ -329,7 +354,9 @@ function match(input: string, regex: RegExp, handlers: Unit[]): [RegExpMatchArra
         const h = handlers[i],
           groups = h.groups ? h.groups + 1 : 1;
         if (!h.literal && h.token) {
-          all[h.token.val[0]] = h.deser(matches.slice(matchIndex, matchIndex + groups));
+          all[h.token.val[0]] = h.deser(
+            matches.slice(matchIndex, matchIndex + groups)
+          );
         }
         matchIndex += groups;
       }
@@ -397,7 +424,10 @@ function dateTimeFromMatches(
   let hourInvalidReason: string | undefined;
 
   if (!isUndefined(matches.h)) {
-    if (!isUndefined(matches.a) && ((matches.h as number) < 1 || (matches.h as number) > 12)) {
+    if (
+      !isUndefined(matches.a) &&
+      ((matches.h as number) < 1 || (matches.h as number) > 12)
+    ) {
       // "h" is the 12-hour token, so when a meridiem ("a") is also present the
       // hour must be within [1, 12]. Anything else (e.g. "18:30 AM") is not a
       // valid 12-hour time, so the result is invalid.
@@ -417,14 +447,17 @@ function dateTimeFromMatches(
     matches.S = parseMillis(matches.u as string) as number;
   }
 
-  const vals = Object.keys(matches).reduce<Record<string, number | string>>((r, k) => {
-    const f = toField(k);
-    if (f) {
-      r[f] = matches[k];
-    }
+  const vals = Object.keys(matches).reduce<Record<string, number | string>>(
+    (r, k) => {
+      const f = toField(k);
+      if (f) {
+        r[f] = matches[k];
+      }
 
-    return r;
-  }, {});
+      return r;
+    },
+    {}
+  );
 
   return [vals as DateObjectUnits, zone, specificOffset, hourInvalidReason];
 }
@@ -439,7 +472,10 @@ function getDummyDateTime(): DateTime {
   return dummyDateTimeCache;
 }
 
-function maybeExpandMacroToken(token: FormatToken, locale: Locale): FormatToken | FormatToken[] {
+function maybeExpandMacroToken(
+  token: FormatToken,
+  locale: Locale
+): FormatToken | FormatToken[] {
   if (token.literal) {
     return token;
   }
@@ -454,8 +490,13 @@ function maybeExpandMacroToken(token: FormatToken, locale: Locale): FormatToken 
   return tokens as FormatToken[];
 }
 
-export function expandMacroTokens(tokens: FormatToken[], locale: Locale): FormatToken[] {
-  return Array.prototype.concat(...tokens.map((t) => maybeExpandMacroToken(t, locale)));
+export function expandMacroTokens(
+  tokens: FormatToken[],
+  locale: Locale
+): FormatToken[] {
+  return Array.prototype.concat(
+    ...tokens.map((t) => maybeExpandMacroToken(t, locale))
+  );
 }
 
 /**
@@ -489,7 +530,11 @@ export class TokenParser {
     if (!this.isValid) {
       return { input, tokens: this.tokens, invalidReason: this.invalidReason };
     } else {
-      const [rawMatches, matches] = match(input, this.regex as RegExp, this.handlers as Unit[]),
+      const [rawMatches, matches] = match(
+          input,
+          this.regex as RegExp,
+          this.handlers as Unit[]
+        ),
         [result, zone, specificOffset, parseInvalidReason] = matches
           ? dateTimeFromMatches(matches)
           : [null, null, undefined, undefined];
@@ -517,11 +562,17 @@ export class TokenParser {
   }
 
   get invalidReason(): string | null {
-    return this.disqualifyingUnit ? (this.disqualifyingUnit.invalidReason as string) : null;
+    return this.disqualifyingUnit
+      ? (this.disqualifyingUnit.invalidReason as string)
+      : null;
   }
 }
 
-export function explainFromTokens(locale: Locale, input: string, format: string): ExplainedFormat {
+export function explainFromTokens(
+  locale: Locale,
+  input: string,
+  format: string
+): ExplainedFormat {
   const parser = new TokenParser(locale, format);
   return parser.explainFromTokens(input);
 }
@@ -536,7 +587,11 @@ export function parseFromTokens(
   number | undefined,
   string | null | undefined,
 ] {
-  const { result, zone, specificOffset, invalidReason } = explainFromTokens(locale, input, format);
+  const { result, zone, specificOffset, invalidReason } = explainFromTokens(
+    locale,
+    input,
+    format
+  );
   return [result, zone, specificOffset, invalidReason];
 }
 

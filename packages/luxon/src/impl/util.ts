@@ -50,7 +50,8 @@ export function hasLocaleWeekInfo(): boolean {
     return (
       typeof Intl !== "undefined" &&
       !!Intl.Locale &&
-      ("weekInfo" in Intl.Locale.prototype || "getWeekInfo" in Intl.Locale.prototype)
+      ("weekInfo" in Intl.Locale.prototype ||
+        "getWeekInfo" in Intl.Locale.prototype)
     );
   } catch (e) {
     return false;
@@ -83,7 +84,10 @@ export function bestBy<T, U>(
   }, null)![1];
 }
 
-export function pick<T extends object, K extends keyof T>(obj: T, keys: readonly K[]): Pick<T, K> {
+export function pick<T extends object, K extends keyof T>(
+  obj: T,
+  keys: readonly K[]
+): Pick<T, K> {
   return keys.reduce(
     (a, k) => {
       a[k] = obj[k];
@@ -122,7 +126,11 @@ export function validateWeekSettings(settings: unknown): WeekSettings | null {
 
 // NUMBERS AND STRINGS
 
-export function integerBetween(thing: unknown, bottom: number, top: number): boolean {
+export function integerBetween(
+  thing: unknown,
+  bottom: number,
+  top: number
+): boolean {
   return isInteger(thing) && thing >= bottom && thing <= top;
 }
 
@@ -142,7 +150,9 @@ export function padStart(input: number | string, n = 2): string {
   return padded;
 }
 
-export function parseInteger(string: string | null | undefined): number | undefined {
+export function parseInteger(
+  string: string | null | undefined
+): number | undefined {
   if (isUndefined(string) || string === null || string === "") {
     return undefined;
   } else {
@@ -150,7 +160,9 @@ export function parseInteger(string: string | null | undefined): number | undefi
   }
 }
 
-export function parseFloating(string: string | null | undefined): number | undefined {
+export function parseFloating(
+  string: string | null | undefined
+): number | undefined {
   if (isUndefined(string) || string === null || string === "") {
     return undefined;
   } else {
@@ -158,7 +170,9 @@ export function parseFloating(string: string | null | undefined): number | undef
   }
 }
 
-export function parseMillis(fraction: string | null | undefined): number | undefined {
+export function parseMillis(
+  fraction: string | null | undefined
+): number | undefined {
   // Return undefined (instead of 0) in these cases, where fraction is not set
   if (isUndefined(fraction) || fraction === null || fraction === "") {
     return undefined;
@@ -168,7 +182,11 @@ export function parseMillis(fraction: string | null | undefined): number | undef
   }
 }
 
-export function roundTo(number: number, digits: number, rounding = "round"): number {
+export function roundTo(
+  number: number,
+  digits: number,
+  rounding = "round"
+): number {
   const factor = 10 ** digits;
   switch (rounding) {
     case "expand":
@@ -190,7 +208,9 @@ export function roundTo(number: number, digits: number, rounding = "round"): num
 
 export function snapFloatingPoint(val: number): number {
   const r = Math.round(val);
-  return Math.abs(val - r) < 4 * Number.EPSILON * Math.max(1, Math.abs(r)) ? r : val;
+  return Math.abs(val - r) < 4 * Number.EPSILON * Math.max(1, Math.abs(r))
+    ? r
+    : val;
 }
 
 // DATE BASICS
@@ -210,19 +230,36 @@ export function daysInMonth(year: number, month: number): number {
   if (modMonth === 2) {
     return isLeapYear(modYear) ? 29 : 28;
   } else {
-    return [31, null, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][modMonth - 1] as number;
+    return [31, null, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][
+      modMonth - 1
+    ] as number;
   }
 }
 
 // adapted from moment.js: https://github.com/moment/moment/blob/000ac1800e620f770f4eb31b5ae908f6167b0ab2/src/lib/units/week-calendar-utils.js
-function firstWeekOffset(year: number, minDaysInFirstWeek: number, startOfWeek: number): number {
-  const fwdlw = isoWeekdayToLocal(dayOfWeek(year, 1, minDaysInFirstWeek), startOfWeek);
+function firstWeekOffset(
+  year: number,
+  minDaysInFirstWeek: number,
+  startOfWeek: number
+): number {
+  const fwdlw = isoWeekdayToLocal(
+    dayOfWeek(year, 1, minDaysInFirstWeek),
+    startOfWeek
+  );
   return -fwdlw + minDaysInFirstWeek - 1;
 }
 
-export function weeksInWeekYear(weekYear: number, minDaysInFirstWeek = 4, startOfWeek = 1): number {
+export function weeksInWeekYear(
+  weekYear: number,
+  minDaysInFirstWeek = 4,
+  startOfWeek = 1
+): number {
   const weekOffset = firstWeekOffset(weekYear, minDaysInFirstWeek, startOfWeek);
-  const weekOffsetNext = firstWeekOffset(weekYear + 1, minDaysInFirstWeek, startOfWeek);
+  const weekOffsetNext = firstWeekOffset(
+    weekYear + 1,
+    minDaysInFirstWeek,
+    startOfWeek
+  );
   return (daysInYear(weekYear) - weekOffset + weekOffsetNext) / 7;
 }
 
@@ -254,7 +291,10 @@ export function parseZoneInfo(
     intlOpts.timeZone = timeZone;
   }
 
-  const modified: Intl.DateTimeFormatOptions = { timeZoneName: offsetFormat, ...intlOpts };
+  const modified: Intl.DateTimeFormatOptions = {
+    timeZoneName: offsetFormat,
+    ...intlOpts,
+  };
 
   const parsed = new Intl.DateTimeFormat(locale, modified)
     .formatToParts(date)
@@ -283,7 +323,11 @@ export function signedOffset(
 
 export function asNumber(value: unknown): number {
   const numericValue = Number(value);
-  if (typeof value === "boolean" || value === "" || !Number.isFinite(numericValue))
+  if (
+    typeof value === "boolean" ||
+    value === "" ||
+    !Number.isFinite(numericValue)
+  )
     throw new InvalidArgumentError(`Invalid unit value ${value}`);
   return numericValue;
 }
@@ -323,7 +367,9 @@ export function formatOffset(offset: number, format: ZoneOffsetFormat): string {
     case "techie":
       return `${sign}${padStart(hours, 2)}${padStart(minutes, 2)}`;
     default:
-      throw new RangeError(`Value format ${format} is out of range for property format`);
+      throw new RangeError(
+        `Value format ${format} is out of range for property format`
+      );
   }
 }
 

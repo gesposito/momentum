@@ -40,7 +40,20 @@ export const monthsShort = [
   "Dec",
 ];
 
-export const monthsNarrow = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+export const monthsNarrow = [
+  "J",
+  "F",
+  "M",
+  "A",
+  "M",
+  "J",
+  "J",
+  "A",
+  "S",
+  "O",
+  "N",
+  "D",
+];
 
 export function months(length: UnitLength | undefined): string[] | null {
   switch (length) {
@@ -53,7 +66,20 @@ export function months(length: UnitLength | undefined): string[] | null {
     case "numeric":
       return ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
     case "2-digit":
-      return ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
+      return [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08",
+        "09",
+        "10",
+        "11",
+        "12",
+      ];
     default:
       return null;
   }
@@ -127,11 +153,17 @@ export function weekdayForDateTime(
   return (weekdays(length) as string[])[dt.weekday - 1];
 }
 
-export function monthForDateTime(dt: Pick<DateTimeFields, "month">, length: UnitLength): string {
+export function monthForDateTime(
+  dt: Pick<DateTimeFields, "month">,
+  length: UnitLength
+): string {
   return (months(length) as string[])[dt.month - 1];
 }
 
-export function eraForDateTime(dt: Pick<DateTimeFields, "year">, length: StringUnitLength): string {
+export function eraForDateTime(
+  dt: Pick<DateTimeFields, "year">,
+  length: StringUnitLength
+): string {
   return (eras(length) as string[])[dt.year < 0 ? 0 : 1];
 }
 

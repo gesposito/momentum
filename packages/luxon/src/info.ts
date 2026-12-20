@@ -27,7 +27,10 @@ export default class Info {
   static hasDST(zone: Zone | ZoneLike = Settings.defaultZone): boolean {
     const proto = DateTime.now().setZone(zone).set({ month: 12 });
 
-    return !(zone as Zone).isUniversal && proto.offset !== proto.set({ month: 6 }).offset;
+    return (
+      !(zone as Zone).isUniversal &&
+      proto.offset !== proto.set({ month: 6 }).offset
+    );
   }
 
   /**
@@ -62,7 +65,10 @@ export default class Info {
    * @param opts.locObj - an existing locale object to use
    * @returns the start of the week, 1 for Monday through 7 for Sunday
    */
-  static getStartOfWeek({ locale = null, locObj = null }: InfoOptions = {}): number {
+  static getStartOfWeek({
+    locale = null,
+    locObj = null,
+  }: InfoOptions = {}): number {
     return (locObj || Locale.create(locale)).getStartOfWeek();
   }
 
@@ -73,7 +79,10 @@ export default class Info {
    * @param opts.locale - the locale code
    * @param opts.locObj - an existing locale object to use
    */
-  static getMinimumDaysInFirstWeek({ locale = null, locObj = null }: InfoOptions = {}): number {
+  static getMinimumDaysInFirstWeek({
+    locale = null,
+    locObj = null,
+  }: InfoOptions = {}): number {
     return (locObj || Locale.create(locale)).getMinDaysInFirstWeek();
   }
 
@@ -84,7 +93,10 @@ export default class Info {
    * @param opts.locObj - an existing locale object to use
    * @returns an array of weekdays, 1 for Monday through 7 for Sunday
    */
-  static getWeekendWeekdays({ locale = null, locObj = null }: InfoOptions = {}): number[] {
+  static getWeekendWeekdays({
+    locale = null,
+    locObj = null,
+  }: InfoOptions = {}): number[] {
     // copy the array, because we cache it internally
     return (locObj || Locale.create(locale)).getWeekendDays().slice();
   }
@@ -114,9 +126,9 @@ export default class Info {
       outputCalendar = "gregory",
     }: InfoCalendarOptions = {}
   ): string[] {
-    return (locObj || Locale.create(locale, numberingSystem, outputCalendar)).months(
-      length
-    ) as string[];
+    return (
+      locObj || Locale.create(locale, numberingSystem, outputCalendar)
+    ).months(length) as string[];
   }
 
   /**
@@ -140,10 +152,9 @@ export default class Info {
       outputCalendar = "gregory",
     }: InfoCalendarOptions = {}
   ): string[] {
-    return (locObj || Locale.create(locale, numberingSystem, outputCalendar)).months(
-      length,
-      true
-    ) as string[];
+    return (
+      locObj || Locale.create(locale, numberingSystem, outputCalendar)
+    ).months(length, true) as string[];
   }
 
   /**
@@ -161,9 +172,15 @@ export default class Info {
    */
   static weekdays(
     length: StringUnitLength = "long",
-    { locale = null, numberingSystem = null, locObj = null }: InfoUnitOptions = {}
+    {
+      locale = null,
+      numberingSystem = null,
+      locObj = null,
+    }: InfoUnitOptions = {}
   ): string[] {
-    return (locObj || Locale.create(locale, numberingSystem, null)).weekdays(length) as string[];
+    return (locObj || Locale.create(locale, numberingSystem, null)).weekdays(
+      length
+    ) as string[];
   }
 
   /**
@@ -179,7 +196,11 @@ export default class Info {
    */
   static weekdaysFormat(
     length: StringUnitLength = "long",
-    { locale = null, numberingSystem = null, locObj = null }: InfoUnitOptions = {}
+    {
+      locale = null,
+      numberingSystem = null,
+      locObj = null,
+    }: InfoUnitOptions = {}
   ): string[] {
     return (locObj || Locale.create(locale, numberingSystem, null)).weekdays(
       length,
@@ -194,7 +215,9 @@ export default class Info {
    * @example Info.meridiems() //=> [ 'AM', 'PM' ]
    * @example Info.meridiems({ locale: 'my' }) //=> [ 'နံနက်', 'ညနေ' ]
    */
-  static meridiems({ locale = null }: { locale?: string | null } = {}): string[] {
+  static meridiems({
+    locale = null,
+  }: { locale?: string | null } = {}): string[] {
     return Locale.create(locale).meridiems() as string[];
   }
 

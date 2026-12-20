@@ -17,7 +17,9 @@ fc.configureGlobal({
     ? {}
     : {
         seed: Number(process.env.FC_SEED),
-        ...(process.env.FC_PATH === undefined ? {} : { path: process.env.FC_PATH }),
+        ...(process.env.FC_PATH === undefined
+          ? {}
+          : { path: process.env.FC_PATH }),
         endOnFailure: true,
       }),
 });
@@ -29,7 +31,10 @@ const T = globalThis.Temporal,
 
 /** Any instant Temporal can represent, in whole milliseconds. */
 export const anyInstant = fc
-  .tuple(fc.integer({ min: -1e8, max: 1e8 - 1 }), fc.integer({ min: 0, max: DAY - 1 }))
+  .tuple(
+    fc.integer({ min: -1e8, max: 1e8 - 1 }),
+    fc.integer({ min: 0, max: DAY - 1 })
+  )
   .map(([days, ms]) => days * DAY + ms);
 
 const transitionsByZone = new Map();
@@ -58,7 +63,10 @@ export function nearTransition(zone) {
   const list = transitions(zone);
   if (list.length === 0) return anyInstant;
   return fc
-    .tuple(fc.constantFrom(...list), fc.integer({ min: -2 * 3600000, max: 2 * 3600000 }))
+    .tuple(
+      fc.constantFrom(...list),
+      fc.integer({ min: -2 * 3600000, max: 2 * 3600000 })
+    )
     .map(([transition, delta]) => transition + delta);
 }
 
@@ -85,7 +93,9 @@ export function wallClockNearTransition(zone, fromYear = 1800, toYear = 2100) {
 
 /** The wall-clock fields of an instant in a zone. */
 export function fieldsAt(ts, zone) {
-  return plainFields(T.Instant.fromEpochMilliseconds(ts).toZonedDateTimeISO(zone));
+  return plainFields(
+    T.Instant.fromEpochMilliseconds(ts).toZonedDateTimeISO(zone)
+  );
 }
 
 function plainFields(p) {

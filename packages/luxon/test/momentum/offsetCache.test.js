@@ -7,13 +7,16 @@ import { anyInstant, fc, nearTransition } from "./fastCheck.js";
 
 const T = globalThis.Temporal;
 const directOffset = (zone, ts) =>
-  T.Instant.fromEpochMilliseconds(ts).toZonedDateTimeISO(zone).offsetNanoseconds / 60000000000;
+  T.Instant.fromEpochMilliseconds(ts).toZonedDateTimeISO(zone)
+    .offsetNanoseconds / 60000000000;
 
 // every transition of a zone between 1995 and 2030: the instants right at, just before and just
 // after it, and an hour either side
 function transitionProbes(zone) {
   const result = [];
-  let current = T.Instant.fromEpochMilliseconds(Date.UTC(1995, 0, 1)).toZonedDateTimeISO(zone);
+  let current = T.Instant.fromEpochMilliseconds(
+    Date.UTC(1995, 0, 1)
+  ).toZonedDateTimeISO(zone);
   for (let i = 0; i < 200; i++) {
     const next = current.getTimeZoneTransition("next");
     if (next === null || next.epochMilliseconds > Date.UTC(2030, 0, 1)) break;
@@ -24,7 +27,12 @@ function transitionProbes(zone) {
   return result;
 }
 
-const zones = ["America/New_York", "Europe/Rome", "Australia/Lord_Howe", "Pacific/Apia"];
+const zones = [
+  "America/New_York",
+  "Europe/Rome",
+  "Australia/Lord_Howe",
+  "Pacific/Apia",
+];
 
 describe("cached offsets", () => {
   for (const zone of zones) {
@@ -41,11 +49,20 @@ describe("cached offsets", () => {
     // the cache keeps a few windows per zone and evicts the least recently used one, so no
     // sequence of queries may change an answer; each run starts from an empty cache
     const zoneAndInstants = fc
-      .constantFrom(...zones, "Asia/Manila", "Pacific/Guam", "Europe/London", "Asia/Kathmandu")
+      .constantFrom(
+        ...zones,
+        "Asia/Manila",
+        "Pacific/Guam",
+        "Europe/London",
+        "Asia/Kathmandu"
+      )
       .chain((zone) =>
         fc.tuple(
           fc.constant(zone),
-          fc.array(fc.oneof(nearTransition(zone), anyInstant), { minLength: 1, maxLength: 30 })
+          fc.array(fc.oneof(nearTransition(zone), anyInstant), {
+            minLength: 1,
+            maxLength: 30,
+          })
         )
       );
     fc.assert(
@@ -61,10 +78,12 @@ describe("cached offsets", () => {
 
   test("include historical local mean time with sub-minute precision", () => {
     // 1800-01-01 in Rome: LMT +00:49:56
-    expect(IANAZone.create("Europe/Rome").offset(Date.UTC(1800, 0, 1))).toBeCloseTo(49.9333, 3);
-    expect(DateTime.fromMillis(Date.UTC(1800, 0, 1), { zone: "Europe/Rome" }).toISO()).toBe(
-      "1800-01-01T00:49:56.000+00:49"
-    );
+    expect(
+      IANAZone.create("Europe/Rome").offset(Date.UTC(1800, 0, 1))
+    ).toBeCloseTo(49.9333, 3);
+    expect(
+      DateTime.fromMillis(Date.UTC(1800, 0, 1), { zone: "Europe/Rome" }).toISO()
+    ).toBe("1800-01-01T00:49:56.000+00:49");
   });
 
   test("treat a fractional timestamp as the millisecond it truncates to, like Date", () => {
@@ -82,7 +101,12 @@ describe("cached offsets", () => {
   test("hold across transitions that temporal-polyfill does not report", () => {
     // these zones moved across the date line on 1844-12-31, a transition the polyfill's
     // getTimeZoneTransition("next") skips; a window cached before it must not reach past it
-    const zones = ["Asia/Manila", "Pacific/Guam", "Pacific/Kosrae", "Pacific/Palau"];
+    const zones = [
+      "Asia/Manila",
+      "Pacific/Guam",
+      "Pacific/Kosrae",
+      "Pacific/Palau",
+    ];
     const instants = [
       Date.UTC(1844, 0, 1),
       Date.UTC(1850, 0, 1),
@@ -107,7 +131,11 @@ describe("cached offsets", () => {
     proto.getTimeZoneTransition = function (direction) {
       const t = original.call(this, direction);
       if (t === null) return null;
-      return (direction === "next" ? t.epochMilliseconds >= after : t.epochMilliseconds < before)
+      return (
+        direction === "next"
+          ? t.epochMilliseconds >= after
+          : t.epochMilliseconds < before
+      )
         ? null
         : t;
     };
@@ -132,7 +160,9 @@ describe("cached offsets", () => {
     const expected = cases.map(([zone, ts]) => directOffset(zone, ts));
     expect(expected).toEqual([660, 600, 321 + 10 / 60, 353 + 20 / 60]);
     withHorizons(Date.UTC(2037, 0, 1), Date.UTC(1900, 0, 1), () => {
-      cases.forEach(([zone, ts], i) => expect(IANAZone.create(zone).offset(ts)).toBe(expected[i]));
+      cases.forEach(([zone, ts], i) =>
+        expect(IANAZone.create(zone).offset(ts)).toBe(expected[i])
+      );
     });
   });
 
@@ -150,7 +180,10 @@ describe("cached offsets", () => {
       .chain((zone) =>
         fc.tuple(
           fc.constant(zone),
-          fc.array(fc.oneof(nearTransition(zone), anyInstant), { minLength: 1, maxLength: 30 })
+          fc.array(fc.oneof(nearTransition(zone), anyInstant), {
+            minLength: 1,
+            maxLength: 30,
+          })
         )
       );
     fc.assert(
@@ -162,7 +195,9 @@ describe("cached offsets", () => {
           const expected = instants.map((ts) => directOffset(zone, ts));
           withHorizons(year(afterYear), year(beforeYear), () => {
             const iana = IANAZone.create(zone);
-            instants.forEach((ts, i) => expect(iana.offset(ts)).toBe(expected[i]));
+            instants.forEach((ts, i) =>
+              expect(iana.offset(ts)).toBe(expected[i])
+            );
           });
         }
       )

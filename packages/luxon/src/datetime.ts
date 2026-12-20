@@ -21,7 +21,12 @@ import {
 } from "./impl/util.js";
 import { normalizeZone, temporalZoneId } from "./impl/zoneUtil.js";
 import diff from "./impl/diff.js";
-import { parseRFC2822Date, parseISODate, parseHTTPDate, parseSQL } from "./impl/regexParser.js";
+import {
+  parseRFC2822Date,
+  parseISODate,
+  parseHTTPDate,
+  parseSQL,
+} from "./impl/regexParser.js";
 import {
   parseFromTokens,
   explainFromTokens,
@@ -161,7 +166,10 @@ type NormalizedUnitWithLocalWeeks =
   NormalizedUnit | "localWeekday" | "localWeekNumber" | "localWeekYear";
 
 function unsupportedZone(zone: Zone): Invalid {
-  return new Invalid("unsupported zone", `the zone "${zone.name}" is not supported`);
+  return new Invalid(
+    "unsupported zone",
+    `the zone "${zone.name}" is not supported`
+  );
 }
 
 // Accessors for the Temporal-derived state of a valid DateTime (see the private fields of the
@@ -176,7 +184,10 @@ let offsetOf: (dt: DateTime) => number;
 /** calendar date as a Temporal.PlainDate, created on first use */
 let plainDateOf: (dt: DateTime) => PlainDate;
 /** the calendar fields and offset derived so far (null when not yet derived) */
-let derivedSoFar: (dt: DateTime) => { c: GregorianDateTime | null; o: number | null };
+let derivedSoFar: (dt: DateTime) => {
+  c: GregorianDateTime | null;
+  o: number | null;
+};
 
 // we cache week data on the DT object and this intermediates the cache
 /**
@@ -194,22 +205,37 @@ function possiblyCachedWeekData(dt: DateTime): WeekDateTime {
  */
 function possiblyCachedLocalWeekData(dt: DateTime): WeekDateTime {
   if (dt.localWeekData === null) {
-    dt.localWeekData = weekDataOf(dt, dt.loc.getMinDaysInFirstWeek(), dt.loc.getStartOfWeek());
+    dt.localWeekData = weekDataOf(
+      dt,
+      dt.loc.getMinDaysInFirstWeek(),
+      dt.loc.getStartOfWeek()
+    );
   }
   return dt.localWeekData;
 }
 
 // week data of a valid DateTime under the given week settings: from its Temporal.PlainDate, or
 // with Luxon's arithmetic when Settings.temporalNative is false
-function weekDataOf(dt: DateTime, minDaysInFirstWeek = 4, startOfWeek = 1): WeekDateTime {
+function weekDataOf(
+  dt: DateTime,
+  minDaysInFirstWeek = 4,
+  startOfWeek = 1
+): WeekDateTime {
   return isTemporalNative()
-    ? plainDateToWeek(plainDateOf(dt), fieldsOf(dt), minDaysInFirstWeek, startOfWeek)
+    ? plainDateToWeek(
+        plainDateOf(dt),
+        fieldsOf(dt),
+        minDaysInFirstWeek,
+        startOfWeek
+      )
     : gregorianToWeek(fieldsOf(dt), minDaysInFirstWeek, startOfWeek);
 }
 
 // day of the year of a valid DateTime
 function ordinalOf(dt: DateTime): number {
-  return isTemporalNative() ? plainDateOf(dt).dayOfYear : gregorianToOrdinal(fieldsOf(dt)).ordinal;
+  return isTemporalNative()
+    ? plainDateOf(dt).dayOfYear
+    : gregorianToOrdinal(fieldsOf(dt)).ordinal;
 }
 
 // clone really means, "make a new object with these modifications". all "setters" really use this
@@ -217,7 +243,8 @@ function ordinalOf(dt: DateTime): number {
 function clone(inst: DateTime, alts: CloneAlts): DateTime {
   const ts = alts.ts ?? inst.ts,
     zone = alts.zone ?? inst.zone,
-    known = ts === inst.ts && zone.equals(inst.zone) ? derivedSoFar(inst) : null;
+    known =
+      ts === inst.ts && zone.equals(inst.zone) ? derivedSoFar(inst) : null;
   return new DateTime({
     ts,
     zone,
@@ -237,7 +264,11 @@ function clone(inst: DateTime, alts: CloneAlts): DateTime {
 // It resolves custom zones, which only report the offset of an instant, and every zone when
 // Settings.temporalNative is false; Temporal resolves built-in zones otherwise (see
 // resolveWallClock).
-function fixOffset(localTS: number, o: number, tz: Zone): [number, number, boolean] {
+function fixOffset(
+  localTS: number,
+  o: number,
+  tz: Zone
+): [number, number, boolean] {
   // Our UTC time is just a guess because our offset is just a guess
   let utcGuess = localTS - o * 60 * 1000;
 
@@ -304,20 +335,31 @@ function resolveFields(
     const tz = temporalZoneId(zone);
     let resolved: ResolvedLocal;
     if (tz !== null && isTemporalNative()) {
-      const { ts, o, fields: c, wasHole } = resolveWallClock(fields, tz, offsetGuess);
+      const {
+        ts,
+        o,
+        fields: c,
+        wasHole,
+      } = resolveWallClock(fields, tz, offsetGuess);
       resolved = { ts, o, c, wasHole };
     } else {
       // Luxon's fixOffset, starting from the instant the wall clock would have in UTC: the only
       // way for custom zones, which just report the offset of an instant, and Luxon's way for
       // every zone when Settings.temporalNative is false
-      const [ts, o, wasHole] = fixOffset(localMillis(fields), offsetGuess, zone);
+      const [ts, o, wasHole] = fixOffset(
+        localMillis(fields),
+        offsetGuess,
+        zone
+      );
       if (!isRepresentableTs(ts) || !Number.isFinite(o)) return null;
       const c = fieldsAtOffset(ts, o);
       if (c === null) return null;
       resolved = { ts, o, c, wasHole };
     }
     // Luxon computes local times with Date, so the local time must be within Date's range too
-    return isRepresentableTs(resolved.ts + resolved.o * 60 * 1000) ? resolved : null;
+    return isRepresentableTs(resolved.ts + resolved.o * 60 * 1000)
+      ? resolved
+      : null;
   } catch (e) {
     if (!isRangeError(e)) throw e;
     return null;
@@ -352,12 +394,20 @@ function possibleOffsetsFromZoneOffsets(dt: DateTime): DateTime[] {
     c1.second === c2.second &&
     c1.millisecond === c2.millisecond
   ) {
-    return [clone(dt, { ts: ts1, c: c1, o: o1 }), clone(dt, { ts: ts2, c: c2, o: o2 })];
+    return [
+      clone(dt, { ts: ts1, c: c1, o: o1 }),
+      clone(dt, { ts: ts2, c: c2, o: o2 }),
+    ];
   }
   return [dt];
 }
 
-const notRepresentable: CloneAlts = { ts: NaN, c: null, o: null, wasHole: false };
+const notRepresentable: CloneAlts = {
+  ts: NaN,
+  c: null,
+  o: null,
+  wasHole: false,
+};
 
 // the calendar fields of an instant that cannot be represented (never mutated)
 const unknownFields: GregorianDateTime = {
@@ -372,7 +422,11 @@ const unknownFields: GregorianDateTime = {
 
 // shift the calendar date of a valid DateTime by whole months, then by whole days, keeping the
 // time of day; null when not representable
-function shiftDate(inst: DateTime, months: number, days: number): ResolvedLocal | null {
+function shiftDate(
+  inst: DateTime,
+  months: number,
+  days: number
+): ResolvedLocal | null {
   const c = fieldsOf(inst);
   let shifted: { year: number; month: number; day: number };
   if (isTemporalNative()) {
@@ -391,7 +445,11 @@ function shiftDate(inst: DateTime, months: number, days: number): ResolvedLocal 
     // Luxon's arithmetic: the month may overflow and the day may pass the end of the month, the
     // resolution carries both
     const month = c.month + months;
-    shifted = { year: c.year, month, day: Math.min(c.day, daysInMonth(c.year, month)) + days };
+    shifted = {
+      year: c.year,
+      month,
+      day: Math.min(c.day, daysInMonth(c.year, month)) + days,
+    };
   }
   return resolveFields({ ...c, ...shifted }, offsetOf(inst), inst.zone);
 }
@@ -402,7 +460,10 @@ function adjustTime(inst: DateTime, dur: Duration): CloneAlts {
   // which keeps plus({ months: 1, days: -1 }) equal to plus({ months: 1 }).plus({ days: -1 }));
   // the new wall clock is resolved with the previous offset as the guess. Time units, and the
   // fractions of calendar units, are exact milliseconds added to the instant.
-  const months = Math.trunc(dur.years) * 12 + Math.trunc(dur.quarters) * 3 + Math.trunc(dur.months),
+  const months =
+      Math.trunc(dur.years) * 12 +
+      Math.trunc(dur.quarters) * 3 +
+      Math.trunc(dur.months),
     days = Math.trunc(dur.weeks) * 7 + Math.trunc(dur.days),
     millisToAdd = Duration.fromObject({
       years: dur.years - Math.trunc(dur.years),
@@ -428,7 +489,12 @@ function adjustTime(inst: DateTime, dur: Duration): CloneAlts {
   if (millisToAdd !== 0) {
     // that could have changed the offset by going over a DST; the fields and offset are
     // derived from the new instant when needed
-    alts = { ts: (alts.ts ?? inst.ts) + millisToAdd, c: null, o: null, wasHole: alts.wasHole };
+    alts = {
+      ts: (alts.ts ?? inst.ts) + millisToAdd,
+      c: null,
+      o: null,
+      wasHole: alts.wasHole,
+    };
   }
 
   return alts;
@@ -437,7 +503,8 @@ function adjustTime(inst: DateTime, dur: Duration): CloneAlts {
 // helper useful in turning the results of parsing into real dates
 // by handling the zone options
 export function parseDataToDateTime(
-  parsed: DateObjectUnits | Record<string, number | undefined> | null | undefined,
+  parsed:
+    DateObjectUnits | Record<string, number | undefined> | null | undefined,
   parsedZone: Zone | null | undefined,
   opts: FromObjectOptions,
   format: string,
@@ -455,14 +522,21 @@ export function parseDataToDateTime(
     return setZone ? inst : inst.setZone(zone);
   } else {
     return DateTime.invalid(
-      new Invalid("unparsable", `the input "${text}" can't be parsed as ${format}`)
+      new Invalid(
+        "unparsable",
+        `the input "${text}" can't be parsed as ${format}`
+      )
     );
   }
 }
 
 // if you want to output a technical format (e.g. RFC 2822), this helper
 // helps handle the details
-function toTechFormat(dt: DateTime, format: string, allowZ = true): string | null {
+function toTechFormat(
+  dt: DateTime,
+  format: string,
+  allowZ = true
+): string | null {
   return dt.isValid
     ? Formatter.create(Locale.create("en-US"), {
         allowZ,
@@ -586,7 +660,15 @@ const defaultUnitValues: Record<string, number> = {
   };
 
 // Units in the supported calendars, sorted by bigness
-const orderedUnits = ["year", "month", "day", "hour", "minute", "second", "millisecond"],
+const orderedUnits = [
+    "year",
+    "month",
+    "day",
+    "hour",
+    "minute",
+    "second",
+    "millisecond",
+  ],
   orderedWeekUnits = [
     "weekYear",
     "weekNumber",
@@ -596,7 +678,14 @@ const orderedUnits = ["year", "month", "day", "hour", "minute", "second", "milli
     "second",
     "millisecond",
   ],
-  orderedOrdinalUnits = ["year", "ordinal", "hour", "minute", "second", "millisecond"];
+  orderedOrdinalUnits = [
+    "year",
+    "ordinal",
+    "hour",
+    "minute",
+    "second",
+    "millisecond",
+  ];
 
 // standardize case and plurality in units
 function normalizeUnit(unit: string): NormalizedUnit {
@@ -634,7 +723,9 @@ function normalizeUnit(unit: string): NormalizedUnit {
   return normalized;
 }
 
-function normalizeUnitWithLocalWeeks(unit: string): NormalizedUnitWithLocalWeeks {
+function normalizeUnitWithLocalWeeks(
+  unit: string
+): NormalizedUnitWithLocalWeeks {
   switch (unit.toLowerCase()) {
     case "localweekday":
     case "localweekdays":
@@ -695,7 +786,10 @@ function guessOffsetForZone(zone: Zone): number {
 // this is a dumbed down version of fromObject() that runs about 60% faster
 // but doesn't do any validation, makes a bunch of assumptions about what units
 // are present, and so on.
-function quickDT(obj: Record<string, number | undefined>, opts: DateTimeOptions): DateTime {
+function quickDT(
+  obj: Record<string, number | undefined>,
+  opts: DateTimeOptions
+): DateTime {
   const zone = normalizeZone(opts.zone, Settings.defaultZone);
   if (!zone.isValid) {
     return DateTime.invalid(unsupportedZone(zone));
@@ -717,7 +811,11 @@ function quickDT(obj: Record<string, number | undefined>, opts: DateTimeOptions)
     }
 
     const offsetProvis = guessOffsetForZone(zone);
-    const resolved = resolveFields(obj as unknown as GregorianDateTime, offsetProvis, zone);
+    const resolved = resolveFields(
+      obj as unknown as GregorianDateTime,
+      offsetProvis,
+      zone
+    );
     return new DateTime({ ...(resolved ?? notRepresentable), zone, loc });
   }
 
@@ -736,11 +834,19 @@ interface DiffRelativeOptions {
   style?: "long" | "short" | "narrow";
 }
 
-function diffRelative(start: DateTime, end: DateTime, opts: DiffRelativeOptions): string {
+function diffRelative(
+  start: DateTime,
+  end: DateTime,
+  opts: DiffRelativeOptions
+): string {
   const round = isUndefined(opts.round) ? true : opts.round,
     rounding = isUndefined(opts.rounding) ? "trunc" : opts.rounding,
     format = (c: number, unit: string) => {
-      c = roundTo(c, round || opts.calendary ? 0 : 2, opts.calendary ? "round" : rounding);
+      c = roundTo(
+        c,
+        round || opts.calendary ? 0 : 2,
+        opts.calendary ? "round" : rounding
+      );
       const formatter = end.loc.clone(opts).relFormatter(opts);
       return formatter.format(c, unit);
     },
@@ -753,7 +859,9 @@ function diffRelative(start: DateTime, end: DateTime, opts: DiffRelativeOptions)
             .get(unit as DurationUnits);
         } else return 0;
       } else {
-        return end.diff(start, unit as DurationUnits).get(unit as DurationUnits);
+        return end
+          .diff(start, unit as DurationUnits)
+          .get(unit as DurationUnits);
       }
     };
 
@@ -770,12 +878,17 @@ function diffRelative(start: DateTime, end: DateTime, opts: DiffRelativeOptions)
   return format(start > end ? -0 : 0, opts.units[opts.units.length - 1]);
 }
 
-function lastOpts(argList: IArguments | unknown[]): [DateTimeOptions, number[]] {
+function lastOpts(
+  argList: IArguments | unknown[]
+): [DateTimeOptions, number[]] {
   let opts: DateTimeOptions = {},
     args: number[];
   if (argList.length > 0 && typeof argList[argList.length - 1] === "object") {
     opts = argList[argList.length - 1] as DateTimeOptions;
-    args = Array.from(argList as unknown[]).slice(0, argList.length - 1) as number[];
+    args = Array.from(argList as unknown[]).slice(
+      0,
+      argList.length - 1
+    ) as number[];
   } else {
     args = Array.from(argList as unknown[]) as number[];
   }
@@ -887,7 +1000,8 @@ export default class DateTime {
       }
       return dt.#pd;
     };
-    derivedSoFar = (dt) => (#c in dt ? { c: dt.#c, o: dt.#o } : { c: null, o: null });
+    derivedSoFar = (dt) =>
+      #c in dt ? { c: dt.#c, o: dt.#o } : { c: null, o: null };
     accessorsInstalled = true;
   }
 
@@ -929,7 +1043,10 @@ export default class DateTime {
           c = wallClock(zdt);
           o = offsetMinutes(zdt);
         }
-        if (o !== null && (c === null || !isRepresentableTs(this.ts + o * 60 * 1000))) {
+        if (
+          o !== null &&
+          (c === null || !isRepresentableTs(this.ts + o * 60 * 1000))
+        ) {
           invalid = new Invalid("invalid input");
           tz = null;
           c = null;
@@ -987,7 +1104,10 @@ export default class DateTime {
   static local(...args: (number | DateTimeOptions)[]): DateTime {
     const [opts, values] = lastOpts(args),
       [year, month, day, hour, minute, second, millisecond] = values;
-    return quickDT({ year, month, day, hour, minute, second, millisecond }, opts);
+    return quickDT(
+      { year, month, day, hour, minute, second, millisecond },
+      opts
+    );
   }
 
   /**
@@ -1019,7 +1139,10 @@ export default class DateTime {
       [year, month, day, hour, minute, second, millisecond] = values;
 
     opts.zone = FixedOffsetZone.utcInstance;
-    return quickDT({ year, month, day, hour, minute, second, millisecond }, opts);
+    return quickDT(
+      { year, month, day, hour, minute, second, millisecond },
+      opts
+    );
   }
 
   /**
@@ -1056,7 +1179,10 @@ export default class DateTime {
    * @param options.numberingSystem - the numbering system to set on the resulting DateTime instance
    * @param options.weekSettings - the week settings to set on the resulting DateTime instance
    */
-  static fromMillis(milliseconds: number, options: DateTimeOptions = {}): DateTime {
+  static fromMillis(
+    milliseconds: number,
+    options: DateTimeOptions = {}
+  ): DateTime {
     if (!isNumber(milliseconds)) {
       throw new InvalidArgumentError(
         `fromMillis requires a numerical input, but received a ${typeof milliseconds} with value ${milliseconds}`
@@ -1127,7 +1253,10 @@ export default class DateTime {
    * @example DateTime.fromObject({ weekYear: 2016, weekNumber: 2, weekday: 3 }).toISODate() //=> '2016-01-13'
    * @example DateTime.fromObject({ localWeekYear: 2022, localWeekNumber: 1, localWeekday: 1 }, { locale: "en-US" }).toISODate() //=> '2021-12-26'
    */
-  static fromObject(obj?: DateObjectUnits | null, opts: FromObjectOptions = {}): DateTime {
+  static fromObject(
+    obj?: DateObjectUnits | null,
+    opts: FromObjectOptions = {}
+  ): DateTime {
     obj = obj || {};
     const zoneToUse = normalizeZone(opts.zone, Settings.defaultZone);
     if (!zoneToUse.isValid) {
@@ -1139,7 +1268,10 @@ export default class DateTime {
       obj,
       normalizeUnitWithLocalWeeks
     );
-    const { minDaysInFirstWeek, startOfWeek } = usesLocalWeekValues(normalized, loc);
+    const { minDaysInFirstWeek, startOfWeek } = usesLocalWeekValues(
+      normalized,
+      loc
+    );
 
     const tsNow = opts.overrideNow ?? Settings.now(),
       offsetProvis = !isUndefined(opts.specificOffset)
@@ -1147,7 +1279,8 @@ export default class DateTime {
         : zoneToUse.offset(tsNow),
       containsOrdinal = !isUndefined(normalized.ordinal),
       containsGregorYear = !isUndefined(normalized.year),
-      containsGregorMD = !isUndefined(normalized.month) || !isUndefined(normalized.day),
+      containsGregorMD =
+        !isUndefined(normalized.month) || !isUndefined(normalized.day),
       containsGregor = containsGregorYear || containsGregorMD,
       definiteWeekDef = normalized.weekYear || normalized.weekNumber;
 
@@ -1164,10 +1297,13 @@ export default class DateTime {
     }
 
     if (containsGregorMD && containsOrdinal) {
-      throw new ConflictingSpecificationError("Can't mix ordinal dates with month/day");
+      throw new ConflictingSpecificationError(
+        "Can't mix ordinal dates with month/day"
+      );
     }
 
-    const useWeekData = definiteWeekDef || (normalized.weekday && !containsGregor);
+    const useWeekData =
+      definiteWeekDef || (normalized.weekday && !containsGregor);
 
     // configure ourselves to deal with gregorian dates or week stuff
     let units: string[], defaultValues: Record<string, number>;
@@ -1223,7 +1359,11 @@ export default class DateTime {
 
     // compute the actual time
     const gregorian = useWeekData
-      ? weekToGregorian(normalized as unknown as WeekDateTime, minDaysInFirstWeek, startOfWeek)
+      ? weekToGregorian(
+          normalized as unknown as WeekDateTime,
+          minDaysInFirstWeek,
+          startOfWeek
+        )
       : containsOrdinal
         ? ordinalToGregorian(normalized as unknown as OrdinalDateTime)
         : (normalized as unknown as GregorianDateTime);
@@ -1323,9 +1463,15 @@ export default class DateTime {
    * @param opts.weekSettings - the week settings to set on the resulting DateTime instance
    * @param opts.outputCalendar - the output calendar to set on the resulting DateTime instance
    */
-  static fromFormat(text: string, fmt: string, opts: DateTimeOptions = {}): DateTime {
+  static fromFormat(
+    text: string,
+    fmt: string,
+    opts: DateTimeOptions = {}
+  ): DateTime {
     if (isUndefined(text) || isUndefined(fmt)) {
-      throw new InvalidArgumentError("fromFormat requires an input string and a format");
+      throw new InvalidArgumentError(
+        "fromFormat requires an input string and a format"
+      );
     }
 
     const { locale = null, numberingSystem = null } = opts,
@@ -1334,18 +1480,33 @@ export default class DateTime {
         numberingSystem,
         defaultToEN: true,
       }),
-      [vals, parsedZone, specificOffset, invalid] = parseFromTokens(localeToUse, text, fmt);
+      [vals, parsedZone, specificOffset, invalid] = parseFromTokens(
+        localeToUse,
+        text,
+        fmt
+      );
     if (invalid) {
       return DateTime.invalid(invalid);
     } else {
-      return parseDataToDateTime(vals, parsedZone, opts, `format ${fmt}`, text, specificOffset);
+      return parseDataToDateTime(
+        vals,
+        parsedZone,
+        opts,
+        `format ${fmt}`,
+        text,
+        specificOffset
+      );
     }
   }
 
   /**
    * @deprecated use fromFormat instead
    */
-  static fromString(text: string, fmt: string, opts: DateTimeOptions = {}): DateTime {
+  static fromString(
+    text: string,
+    fmt: string,
+    opts: DateTimeOptions = {}
+  ): DateTime {
     return DateTime.fromFormat(text, fmt, opts);
   }
 
@@ -1387,7 +1548,10 @@ export default class DateTime {
    * @param opts.weekSettings - the week settings to set on the resulting DateTime instance
    * @example DateTime.fromZonedDateTime(Temporal.Now.zonedDateTimeISO("America/New_York"))
    */
-  static fromZonedDateTime(zonedDateTime: ZonedDateTime, opts: LocaleOptions = {}): DateTime {
+  static fromZonedDateTime(
+    zonedDateTime: ZonedDateTime,
+    opts: LocaleOptions = {}
+  ): DateTime {
     const iso = zonedDateTime.withCalendar("iso8601"),
       zone = normalizeZone(iso.timeZoneId, Settings.defaultZone);
     if (!zone.isValid) {
@@ -1417,12 +1581,18 @@ export default class DateTime {
    * @param reason - simple string of why this DateTime is invalid. Should not contain parameters or anything else data-dependent.
    * @param explanation - longer explanation, may include parameters and other useful debugging information
    */
-  static invalid(reason: string | Invalid, explanation: string | null = null): DateTime {
+  static invalid(
+    reason: string | Invalid,
+    explanation: string | null = null
+  ): DateTime {
     if (!reason) {
-      throw new InvalidArgumentError("need to specify a reason the DateTime is invalid");
+      throw new InvalidArgumentError(
+        "need to specify a reason the DateTime is invalid"
+      );
     }
 
-    const invalid = reason instanceof Invalid ? reason : new Invalid(reason, explanation);
+    const invalid =
+      reason instanceof Invalid ? reason : new Invalid(reason, explanation);
 
     if (Settings.throwOnInvalid) {
       throw new InvalidDateTimeError(invalid);
@@ -1445,8 +1615,13 @@ export default class DateTime {
     formatOpts: Intl.DateTimeFormatOptions,
     localeOpts: LocaleOptions = {}
   ): string | null {
-    const tokenList = formatOptsToTokens(formatOpts, Locale.fromObject(localeOpts));
-    return !tokenList ? null : tokenList.map((t) => (t ? t.val : null)).join("");
+    const tokenList = formatOptsToTokens(
+      formatOpts,
+      Locale.fromObject(localeOpts)
+    );
+    return !tokenList
+      ? null
+      : tokenList.map((t) => (t ? t.val : null)).join("");
   }
 
   /**
@@ -1454,7 +1629,10 @@ export default class DateTime {
    * Does NOT quote characters, so quoted tokens will not round trip correctly
    */
   static expandFormat(fmt: string, localeOpts: LocaleOptions = {}): string {
-    const expanded = expandMacroTokens(Formatter.parseFormat(fmt), Locale.fromObject(localeOpts));
+    const expanded = expandMacroTokens(
+      Formatter.parseFormat(fmt),
+      Locale.fromObject(localeOpts)
+    );
     return expanded.map((t) => t.val).join("");
   }
 
@@ -1683,7 +1861,9 @@ export default class DateTime {
    * @example DateTime.local(2017, 10, 30).monthShort //=> Oct
    */
   get monthShort(): string | null {
-    return this.isValid ? Info.months("short", { locObj: this.loc })[this.month - 1] : null;
+    return this.isValid
+      ? Info.months("short", { locObj: this.loc })[this.month - 1]
+      : null;
   }
 
   /**
@@ -1692,7 +1872,9 @@ export default class DateTime {
    * @example DateTime.local(2017, 10, 30).monthLong //=> October
    */
   get monthLong(): string | null {
-    return this.isValid ? Info.months("long", { locObj: this.loc })[this.month - 1] : null;
+    return this.isValid
+      ? Info.months("long", { locObj: this.loc })[this.month - 1]
+      : null;
   }
 
   /**
@@ -1701,7 +1883,9 @@ export default class DateTime {
    * @example DateTime.local(2017, 10, 30).weekdayShort //=> Mon
    */
   get weekdayShort(): string | null {
-    return this.isValid ? Info.weekdays("short", { locObj: this.loc })[this.weekday - 1] : null;
+    return this.isValid
+      ? Info.weekdays("short", { locObj: this.loc })[this.weekday - 1]
+      : null;
   }
 
   /**
@@ -1710,7 +1894,9 @@ export default class DateTime {
    * @example DateTime.local(2017, 10, 30).weekdayLong //=> Monday
    */
   get weekdayLong(): string | null {
-    return this.isValid ? Info.weekdays("long", { locObj: this.loc })[this.weekday - 1] : null;
+    return this.isValid
+      ? Info.weekdays("long", { locObj: this.loc })[this.weekday - 1]
+      : null;
   }
 
   /**
@@ -1801,7 +1987,11 @@ export default class DateTime {
       return [this];
     }
     return [
-      clone(this, { ts: earlier.epochMilliseconds, c, o: offsetMinutes(earlier) }),
+      clone(this, {
+        ts: earlier.epochMilliseconds,
+        c,
+        o: offsetMinutes(earlier),
+      }),
       clone(this, { ts: later.epochMilliseconds, c, o: offsetMinutes(later) }),
     ];
   }
@@ -1813,7 +2003,9 @@ export default class DateTime {
    */
   get isInLeapYear(): boolean {
     if (!this.isValid) return false;
-    return isTemporalNative() ? plainDateOf(this).inLeapYear : isLeapYear(fieldsOf(this).year);
+    return isTemporalNative()
+      ? plainDateOf(this).inLeapYear
+      : isLeapYear(fieldsOf(this).year);
   }
 
   /**
@@ -1836,7 +2028,9 @@ export default class DateTime {
    */
   get daysInYear(): number {
     if (!this.isValid) return NaN;
-    return isTemporalNative() ? plainDateOf(this).daysInYear : daysInYear(fieldsOf(this).year);
+    return isTemporalNative()
+      ? plainDateOf(this).daysInYear
+      : daysInYear(fieldsOf(this).year);
   }
 
   /**
@@ -1869,7 +2063,9 @@ export default class DateTime {
    * This is useful in understanding the behavior of formatting methods
    * @param opts - the same options as toLocaleString
    */
-  resolvedLocaleOptions(opts: Intl.DateTimeFormatOptions & LocaleOptions = {}): {
+  resolvedLocaleOptions(
+    opts: Intl.DateTimeFormatOptions & LocaleOptions = {}
+  ): {
     locale: string;
     numberingSystem: string;
     outputCalendar: string;
@@ -1921,7 +2117,11 @@ export default class DateTime {
     } else if (!target.isValid) {
       return DateTime.invalid(unsupportedZone(target));
     } else if ((keepLocalTime || keepCalendarTime) && this.isValid) {
-      const resolved = resolveFields(fieldsOf(this), target.offset(this.ts), target);
+      const resolved = resolveFields(
+        fieldsOf(this),
+        target.offset(this.ts),
+        target
+      );
       return clone(this, { ...(resolved ?? notRepresentable), zone: target });
     } else {
       return clone(this, { zone: target, wasHole: false });
@@ -1944,7 +2144,12 @@ export default class DateTime {
     outputCalendar,
     weekSettings,
   }: LocaleOptions = {}): DateTime {
-    const loc = this.loc.clone({ locale, numberingSystem, outputCalendar, weekSettings });
+    const loc = this.loc.clone({
+      locale,
+      numberingSystem,
+      outputCalendar,
+      weekSettings,
+    });
     return clone(this, { loc });
   }
 
@@ -1977,7 +2182,10 @@ export default class DateTime {
       values,
       normalizeUnitWithLocalWeeks
     );
-    const { minDaysInFirstWeek, startOfWeek } = usesLocalWeekValues(normalized, this.loc);
+    const { minDaysInFirstWeek, startOfWeek } = usesLocalWeekValues(
+      normalized,
+      this.loc
+    );
 
     const settingWeekStuff =
         !isUndefined(normalized.weekYear) ||
@@ -1985,7 +2193,8 @@ export default class DateTime {
         !isUndefined(normalized.weekday),
       containsOrdinal = !isUndefined(normalized.ordinal),
       containsGregorYear = !isUndefined(normalized.year),
-      containsGregorMD = !isUndefined(normalized.month) || !isUndefined(normalized.day),
+      containsGregorMD =
+        !isUndefined(normalized.month) || !isUndefined(normalized.day),
       containsGregor = containsGregorYear || containsGregorMD,
       definiteWeekDef = normalized.weekYear || normalized.weekNumber;
 
@@ -1996,7 +2205,9 @@ export default class DateTime {
     }
 
     if (containsGregorMD && containsOrdinal) {
-      throw new ConflictingSpecificationError("Can't mix ordinal dates with month/day");
+      throw new ConflictingSpecificationError(
+        "Can't mix ordinal dates with month/day"
+      );
     }
 
     let mixed: GregorianDateTime;
@@ -2069,7 +2280,10 @@ export default class DateTime {
    * @example DateTime.local(2014, 3, 3, 5, 30).startOf('day').toISOTime(); //=> '00:00.000-05:00'
    * @example DateTime.local(2014, 3, 3, 5, 30).startOf('hour').toISOTime(); //=> '05:00:00.000-05:00'
    */
-  startOf(unit: DurationUnits, { useLocaleWeeks = false }: StartOfOptions = {}): DateTime {
+  startOf(
+    unit: DurationUnits,
+    { useLocaleWeeks = false }: StartOfOptions = {}
+  ): DateTime {
     if (!this.isValid) return this;
 
     const o: DateObjectUnits = {},
@@ -2155,7 +2369,10 @@ export default class DateTime {
    */
   toFormat(fmt: string, opts: LocaleOptions = {}): string {
     return this.isValid
-      ? Formatter.create(this.loc.redefaultToEN(opts)).formatDateTimeFromString(this, fmt)
+      ? Formatter.create(this.loc.redefaultToEN(opts)).formatDateTimeFromString(
+          this,
+          fmt
+        )
       : INVALID;
   }
 
@@ -2199,7 +2416,9 @@ export default class DateTime {
    *                                   //=>   { type: 'year', value: '1982' }
    *                                   //=> ]
    */
-  toLocaleParts(opts: Intl.DateTimeFormatOptions & LocaleOptions = {}): Intl.DateTimeFormatPart[] {
+  toLocaleParts(
+    opts: Intl.DateTimeFormatOptions & LocaleOptions = {}
+  ): Intl.DateTimeFormatPart[] {
     return this.isValid
       ? Formatter.create(this.loc.clone(opts), opts).formatDateTimeParts(this)
       : [];
@@ -2259,7 +2478,8 @@ export default class DateTime {
    * @example DateTime.utc(1982, 5, 25).toISODate({ format: 'basic' }) //=> '19820525'
    * @example DateTime.utc(1982, 5, 25).toISODate({ precision: 'month' }) //=> '1982-05'
    */
-  toISODate({ format = "extended", precision = "day" }: ToISODateOptions = {}): string | null {
+  toISODate({ format = "extended", precision = "day" }: ToISODateOptions = {}):
+    string | null {
     if (!this.isValid) {
       return null;
     }
@@ -2304,7 +2524,10 @@ export default class DateTime {
     }
 
     const normalizedPrecision = normalizeUnit(precision);
-    const s = includePrefix && orderedUnits.indexOf(normalizedPrecision) >= 3 ? "T" : "";
+    const s =
+      includePrefix && orderedUnits.indexOf(normalizedPrecision) >= 3
+        ? "T"
+        : "";
     return (
       s +
       toISOTime(
@@ -2505,7 +2728,9 @@ export default class DateTime {
    * Returns a `Temporal.Instant` equivalent to this DateTime, or null if it is invalid.
    */
   toInstant(): Instant | null {
-    return this.isValid ? temporal().Instant.fromEpochMilliseconds(Math.trunc(this.ts)) : null;
+    return this.isValid
+      ? temporal().Instant.fromEpochMilliseconds(Math.trunc(this.ts))
+      : null;
   }
 
   /**
@@ -2603,11 +2828,17 @@ export default class DateTime {
    * @param opts.useLocaleWeeks - If true, use weeks based on the locale, i.e. use the locale-dependent start of the week; only the locale of this DateTime is used
    * @example DateTime.now().hasSame(otherDT, 'day'); //~> true if otherDT is in the same current calendar day
    */
-  hasSame(otherDateTime: DateTime, unit: DurationUnits, opts?: StartOfOptions): boolean {
+  hasSame(
+    otherDateTime: DateTime,
+    unit: DurationUnits,
+    opts?: StartOfOptions
+  ): boolean {
     if (!this.isValid) return false;
 
     const inputMs = otherDateTime.valueOf();
-    const adjustedToZone = this.setZone(otherDateTime.zone, { keepLocalTime: true });
+    const adjustedToZone = this.setZone(otherDateTime.zone, {
+      keepLocalTime: true,
+    });
     return (
       adjustedToZone.startOf(unit, opts).valueOf() <= inputMs &&
       inputMs <= adjustedToZone.endOf(unit, opts).valueOf()
@@ -2652,8 +2883,19 @@ export default class DateTime {
   toRelative(options: ToRelativeOptions = {}): string | null {
     if (!this.isValid) return null;
     const base = options.base || DateTime.fromObject({}, { zone: this.zone }),
-      padding = options.padding ? (this < base ? -options.padding : options.padding) : 0;
-    let units: string[] = ["years", "months", "days", "hours", "minutes", "seconds"];
+      padding = options.padding
+        ? this < base
+          ? -options.padding
+          : options.padding
+        : 0;
+    let units: string[] = [
+      "years",
+      "months",
+      "days",
+      "hours",
+      "minutes",
+      "seconds",
+    ];
     let unit: string | undefined = options.unit as string | undefined;
     if (Array.isArray(options.unit)) {
       units = options.unit;
@@ -2683,12 +2925,16 @@ export default class DateTime {
   toRelativeCalendar(options: ToRelativeCalendarOptions = {}): string | null {
     if (!this.isValid) return null;
 
-    return diffRelative(options.base || DateTime.fromObject({}, { zone: this.zone }), this, {
-      ...options,
-      numeric: "auto",
-      units: ["years", "months", "days"],
-      calendary: true,
-    });
+    return diffRelative(
+      options.base || DateTime.fromObject({}, { zone: this.zone }),
+      this,
+      {
+        ...options,
+        numeric: "auto",
+        units: ["years", "months", "days"],
+        calendary: true,
+      }
+    );
   }
 
   /**
@@ -2760,7 +3006,10 @@ export default class DateTime {
    * for parser
    * @returns opaque object to be used
    */
-  static buildFormatParser(fmt: string, options: LocaleOptions = {}): TokenParser {
+  static buildFormatParser(
+    fmt: string,
+    options: LocaleOptions = {}
+  ): TokenParser {
     const { locale = null, numberingSystem = null } = options,
       localeToUse = Locale.fromOpts({
         locale,
@@ -2803,7 +3052,8 @@ export default class DateTime {
       );
     }
 
-    const { result, zone, specificOffset, invalidReason } = formatParser.explainFromTokens(text);
+    const { result, zone, specificOffset, invalidReason } =
+      formatParser.explainFromTokens(text);
 
     if (invalidReason) {
       return DateTime.invalid(invalidReason);
@@ -2982,7 +3232,11 @@ export default class DateTime {
 export function friendlyDateTime(dateTimeish: DateTimeLike): DateTime {
   if (DateTime.isDateTime(dateTimeish)) {
     return dateTimeish;
-  } else if (dateTimeish && dateTimeish.valueOf && isNumber(dateTimeish.valueOf())) {
+  } else if (
+    dateTimeish &&
+    dateTimeish.valueOf &&
+    isNumber(dateTimeish.valueOf())
+  ) {
     return DateTime.fromJSDate(dateTimeish as Date);
   } else if (dateTimeish && typeof dateTimeish === "object") {
     return DateTime.fromObject(dateTimeish as DateObjectUnits);

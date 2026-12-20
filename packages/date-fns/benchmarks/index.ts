@@ -44,7 +44,10 @@ const cases: [string, () => unknown, () => unknown][] = [
   [
     'parseISO("2017-05-15T09:24:15.123Z")',
     () => parseISO("2017-05-15T09:24:15.123Z"),
-    () => new Date(Temporal.Instant.from("2017-05-15T09:24:15.123Z").epochMilliseconds),
+    () =>
+      new Date(
+        Temporal.Instant.from("2017-05-15T09:24:15.123Z").epochMilliseconds
+      ),
   ],
   [
     'parseISO("2017-05-15T09:24:15")',
@@ -130,7 +133,14 @@ const cases: [string, () => unknown, () => unknown][] = [
         Temporal.Instant.fromEpochMilliseconds(d.getTime())
           .toZonedDateTimeISO(Temporal.Now.timeZoneId())
           .with(
-            { hour: 23, minute: 59, second: 59, millisecond: 999, microsecond: 0, nanosecond: 0 },
+            {
+              hour: 23,
+              minute: 59,
+              second: 59,
+              millisecond: 999,
+              microsecond: 0,
+              nanosecond: 0,
+            },
             { offset: "ignore" }
           ).epochMilliseconds
       ),
@@ -157,9 +167,9 @@ const cases: [string, () => unknown, () => unknown][] = [
           .toPlainDate()
           .subtract({
             days:
-              Temporal.Instant.fromEpochMilliseconds(d.getTime()).toZonedDateTimeISO(
-                Temporal.Now.timeZoneId()
-              ).dayOfWeek % 7,
+              Temporal.Instant.fromEpochMilliseconds(
+                d.getTime()
+              ).toZonedDateTimeISO(Temporal.Now.timeZoneId()).dayOfWeek % 7,
           })
           .toZonedDateTime(Temporal.Now.timeZoneId()).epochMilliseconds
       ),
@@ -196,7 +206,8 @@ const cases: [string, () => unknown, () => unknown][] = [
     () =>
       Math.trunc(
         (Temporal.Instant.fromEpochMilliseconds(e.getTime()).epochMilliseconds -
-          Temporal.Instant.fromEpochMilliseconds(d.getTime()).epochMilliseconds) /
+          Temporal.Instant.fromEpochMilliseconds(d.getTime())
+            .epochMilliseconds) /
           3600000
       ) || 0,
   ],
@@ -220,9 +231,9 @@ const cases: [string, () => unknown, () => unknown][] = [
       Temporal.Instant.fromEpochMilliseconds(e.getTime())
         .toZonedDateTimeISO(Temporal.Now.timeZoneId())
         .since(
-          Temporal.Instant.fromEpochMilliseconds(d.getTime()).toZonedDateTimeISO(
-            Temporal.Now.timeZoneId()
-          ),
+          Temporal.Instant.fromEpochMilliseconds(
+            d.getTime()
+          ).toZonedDateTimeISO(Temporal.Now.timeZoneId()),
           { largestUnit: "days" }
         ).days,
   ],
@@ -262,7 +273,8 @@ const cases: [string, () => unknown, () => unknown][] = [
     () => startOfToday(),
     () =>
       new Date(
-        Temporal.Now.plainDateISO().toZonedDateTime(Temporal.Now.timeZoneId()).epochMilliseconds
+        Temporal.Now.plainDateISO().toZonedDateTime(Temporal.Now.timeZoneId())
+          .epochMilliseconds
       ),
   ],
   [
@@ -296,7 +308,9 @@ for (const b of (result as { benchmarks?: any[] }).benchmarks ?? []) {
 const formatTime = (ns: number) =>
   ns >= 1000 ? `${(ns / 1000).toFixed(1)} µs` : `${ns.toFixed(0)} ns`;
 if (averages.size > 0) {
-  console.log("\n| Case | date-fns | Temporal | Ratio |\n| --- | --- | --- | --- |");
+  console.log(
+    "\n| Case | date-fns | Temporal | Ratio |\n| --- | --- | --- | --- |"
+  );
   for (const [title] of cases) {
     const a = averages.get(`date-fns: ${title}`);
     const t = averages.get(`temporal: ${title}`);

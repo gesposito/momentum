@@ -21,9 +21,13 @@ export interface LoadedProject {
   close(): Promise<void>;
 }
 
-export async function loadProject(directory: string, tsconfig?: string): Promise<LoadedProject> {
+export async function loadProject(
+  directory: string,
+  tsconfig?: string
+): Promise<LoadedProject> {
   const root = resolve(directory);
-  let configFile = tsconfig === undefined ? join(root, "tsconfig.json") : resolve(tsconfig);
+  let configFile =
+    tsconfig === undefined ? join(root, "tsconfig.json") : resolve(tsconfig);
   let temp: string | null = null;
   if (!existsSync(configFile)) {
     if (tsconfig !== undefined) throw new Error(`${tsconfig} does not exist`);
@@ -44,7 +48,9 @@ export async function loadProject(directory: string, tsconfig?: string): Promise
           typeRoots: [join(root, "node_modules/@types")],
         },
         include: [join(root, "**/*")],
-        exclude: ["node_modules", "dist", "build", "coverage"].map((d) => join(root, "**", d)),
+        exclude: ["node_modules", "dist", "build", "coverage"].map((d) =>
+          join(root, "**", d)
+        ),
       })
     );
   }
@@ -70,13 +76,16 @@ export async function loadProject(directory: string, tsconfig?: string): Promise
     files,
     inferred: temp !== null,
     async reload(changed) {
-      snapshot = await api.updateSnapshot({ fileChanges: { changed: [...changed] } });
+      snapshot = await api.updateSnapshot({
+        fileChanges: { changed: [...changed] },
+      });
       project = snapshot.getProject(configFile)!;
       return project;
     },
     async close() {
       await api.close();
-      if (temp !== null) rmSync(dirname(configFile), { recursive: true, force: true });
+      if (temp !== null)
+        rmSync(dirname(configFile), { recursive: true, force: true });
     },
   };
 }

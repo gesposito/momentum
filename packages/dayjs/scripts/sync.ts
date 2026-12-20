@@ -25,7 +25,8 @@ const skipped = new Set(["__mocks__/dayjs.js", "browser.spec.js"]);
 /** The entry point of the dayjs package for a path under Day.js's src/. */
 function entryPoint(subpath: string): string {
   if (subpath === "") return "dayjs";
-  if (/^\/(plugin|locale)\//.test(subpath)) return `dayjs${subpath.replace(/\/index$/, "")}`;
+  if (/^\/(plugin|locale)\//.test(subpath))
+    return `dayjs${subpath.replace(/\/index$/, "")}`;
   return `dayjs/esm${subpath}`; // the internals: constant, utils
 }
 

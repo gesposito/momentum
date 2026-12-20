@@ -1,5 +1,10 @@
 import { formatOffset, parseZoneInfo } from "../impl/util.js";
-import { isRangeError, normalizeTimeZoneId, offsetAt, systemTimeZoneId } from "../impl/temporal.js";
+import {
+  isRangeError,
+  normalizeTimeZoneId,
+  offsetAt,
+  systemTimeZoneId,
+} from "../impl/temporal.js";
 import Zone from "../zone.js";
 import type { ZoneOffsetFormat, ZoneOffsetOptions } from "../types.js";
 
@@ -60,7 +65,10 @@ export default class SystemZone extends Zone {
     return false;
   }
 
-  override offsetName(ts: number, { format, locale }: ZoneOffsetOptions): string | null {
+  override offsetName(
+    ts: number,
+    { format, locale }: ZoneOffsetOptions
+  ): string | null {
     return parseZoneInfo(ts, format, locale);
   }
 

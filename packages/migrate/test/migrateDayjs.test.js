@@ -31,7 +31,13 @@ dayjs.extend(timezone);
 const T = globalThis.Temporal;
 const zone = T.Now.timeZoneId();
 const facts = { settings: new Set(), localeConfigured: false };
-const ctx = (args = [], extra = {}) => ({ recv: "r", args, facts, quote: '"', ...extra });
+const ctx = (args = [], extra = {}) => ({
+  recv: "r",
+  args,
+  facts,
+  quote: '"',
+  ...extra,
+});
 const lit = (value) =>
   value === undefined
     ? { text: "undefined", value: { kind: "undefined" } }
@@ -51,7 +57,11 @@ const rule = (name, isStatic = false, owner = "Dayjs") => {
 function evaluate(outcome, r, t) {
   expect(outcome.kind).toBe("rewrite");
   // eslint-disable-next-line no-new-func
-  return new Function("r", "t", "Temporal", `return (${outcome.text});`)(r, t, T);
+  return new Function("r", "t", "Temporal", `return (${outcome.text});`)(
+    r,
+    t,
+    T
+  );
 }
 /** An outcome that claims to be exact. */
 function exact(outcome) {
@@ -69,7 +79,10 @@ const instant = fc.oneof(
 );
 const asPair = (ms, mode) =>
   mode === "utc"
-    ? [dayjs.utc(ms), T.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO("UTC")]
+    ? [
+        dayjs.utc(ms),
+        T.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO("UTC"),
+      ]
     : [dayjs(ms), T.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zone)];
 const value = fc
   .tuple(instant, fc.constantFrom("local", "utc"))
@@ -80,7 +93,8 @@ const value = fc
  * zone's DST changes, its results are off (the dayjs-tz difference).
  */
 const systemTransitions = transitions(zone, 1900, 2100);
-const awayFromSystemDst = (ms) => !systemTransitions.some((t) => Math.abs(t - ms) < 2 * 86400000);
+const awayFromSystemDst = (ms) =>
+  !systemTransitions.some((t) => Math.abs(t - ms) < 2 * 86400000);
 
 /** Day.js and Temporal results agree: for dates the same instant, wall clock and UTC mode. */
 function same(d, z, { mode = true } = {}) {
@@ -128,10 +142,14 @@ describe("exact Day.js getters, setters and arithmetic agree with Day.js", () =>
   test("getters and get(unit)", () => {
     for (const [name, spellings] of Object.entries(units)) {
       const getter = exact(rule(name).apply(ctx()));
-      fc.assert(fc.property(value, ([d, z]) => same(d[name](), evaluate(getter, z))));
+      fc.assert(
+        fc.property(value, ([d, z]) => same(d[name](), evaluate(getter, z)))
+      );
       for (const unit of spellings) {
         const get = exact(rule("get").apply(ctx([lit(unit)])));
-        fc.assert(fc.property(value, ([d, z]) => same(d.get(unit), evaluate(get, z))));
+        fc.assert(
+          fc.property(value, ([d, z]) => same(d.get(unit), evaluate(get, z)))
+        );
       }
     }
   });
@@ -147,7 +165,10 @@ describe("exact Day.js getters, setters and arithmetic agree with Day.js", () =>
       fc.assert(
         fc.property(value, fc.integer({ min, max }), ([d, z], n) => {
           same(d[name](n), evaluate(exact(rule(name).apply(ctx([lit(n)]))), z));
-          same(d.set(name, n), evaluate(exact(rule("set").apply(ctx([lit(name), lit(n)]))), z));
+          same(
+            d.set(name, n),
+            evaluate(exact(rule("set").apply(ctx([lit(name), lit(n)]))), z)
+          );
         })
       );
   });
@@ -161,15 +182,23 @@ describe("exact Day.js getters, setters and arithmetic agree with Day.js", () =>
       ["day", 5e4],
       ["week", 5e3],
     ])
-      for (const spelling of [unit, `${unit}s`, ...(units[unit]?.slice(2) ?? ["w"])])
+      for (const spelling of [
+        unit,
+        `${unit}s`,
+        ...(units[unit]?.slice(2) ?? ["w"]),
+      ])
         fc.assert(
           fc.property(
             value,
             fc.integer({ min: -bound, max: bound }).filter((n) => n !== 0),
             ([d, z], n) => {
-              const add = exact(rule("add").apply(ctx([lit(n), lit(spelling)])));
+              const add = exact(
+                rule("add").apply(ctx([lit(n), lit(spelling)]))
+              );
               same(d.add(n, spelling), evaluate(add, z));
-              const subtract = exact(rule("subtract").apply(ctx([lit(n), lit(spelling)])));
+              const subtract = exact(
+                rule("subtract").apply(ctx([lit(n), lit(spelling)]))
+              );
               same(d.subtract(n, spelling), evaluate(subtract, z));
             }
           )
@@ -178,22 +207,43 @@ describe("exact Day.js getters, setters and arithmetic agree with Day.js", () =>
 
   test("fractional amounts: Day.js rounds days and adds exact milliseconds for time units", () => {
     fc.assert(
-      fc.property(value, fc.integer({ min: -400, max: 400 }), ([d, z], tenths) => {
-        const n = tenths / 2; // halves, where rounding is decided
-        if (Math.round(n) !== 0 && Math.round(-n) !== 0) {
-          same(d.add(n, "day"), evaluate(exact(rule("add").apply(ctx([lit(n), lit("day")]))), z));
+      fc.property(
+        value,
+        fc.integer({ min: -400, max: 400 }),
+        ([d, z], tenths) => {
+          const n = tenths / 2; // halves, where rounding is decided
+          if (Math.round(n) !== 0 && Math.round(-n) !== 0) {
+            same(
+              d.add(n, "day"),
+              evaluate(exact(rule("add").apply(ctx([lit(n), lit("day")]))), z)
+            );
+            same(
+              d.subtract(n, "day"),
+              evaluate(
+                exact(rule("subtract").apply(ctx([lit(n), lit("day")]))),
+                z
+              )
+            );
+          }
           same(
-            d.subtract(n, "day"),
-            evaluate(exact(rule("subtract").apply(ctx([lit(n), lit("day")]))), z)
+            d.add(n, "hour"),
+            evaluate(exact(rule("add").apply(ctx([lit(n), lit("hour")]))), z)
           );
         }
-        same(d.add(n, "hour"), evaluate(exact(rule("add").apply(ctx([lit(n), lit("hour")]))), z));
-      })
+      )
     );
   });
 
   test("startOf and endOf, from seconds to years", () => {
-    for (const unit of ["year", "month", "date", "day", "hour", "minute", "second"])
+    for (const unit of [
+      "year",
+      "month",
+      "date",
+      "day",
+      "hour",
+      "minute",
+      "second",
+    ])
       for (const spelling of units[unit])
         for (const name of ["startOf", "endOf"]) {
           const outcome = rule(name).apply(ctx([lit(spelling)]));
@@ -205,7 +255,8 @@ describe("exact Day.js getters, setters and arithmetic agree with Day.js", () =>
           });
           fc.assert(
             fc.property(value, ([d, z]) => {
-              if (!yearly || d.year() >= 100) same(d[name](spelling), evaluate(outcome, z));
+              if (!yearly || d.year() >= 100)
+                same(d[name](spelling), evaluate(outcome, z));
             })
           );
         }
@@ -222,7 +273,15 @@ describe("exact Day.js getters, setters and arithmetic agree with Day.js", () =>
       );
     }
     for (const name of ["isBefore", "isAfter"])
-      for (const unit of ["year", "month", "day", "hour", "minute", "second", "millisecond"]) {
+      for (const unit of [
+        "year",
+        "month",
+        "day",
+        "hour",
+        "minute",
+        "second",
+        "millisecond",
+      ]) {
         const outcome = rule(name).apply(ctx([other, lit(unit)]));
         const yearly = unit === "year" || unit === "month";
         expect(outcome).toMatchObject({
@@ -232,18 +291,36 @@ describe("exact Day.js getters, setters and arithmetic agree with Day.js", () =>
         fc.assert(
           fc.property(value, instant, ([d, z], delta) => {
             // values close to each other, where the unit decides
-            const ms = Math.max(-8.6e15, Math.min(8.6e15, d.valueOf() + (delta % 1e10)));
+            const ms = Math.max(
+              -8.6e15,
+              Math.min(8.6e15, d.valueOf() + (delta % 1e10))
+            );
             const [dt, zt] = asPair(ms, d.isUTC() ? "utc" : "local");
-            if (!yearly || d.year() >= 100) same(d[name](dt, unit), evaluate(outcome, z, zt));
+            if (!yearly || d.year() >= 100)
+              same(d[name](dt, unit), evaluate(outcome, z, zt));
           })
         );
       }
   });
 
   test("diff in milliseconds, seconds, minutes and hours", () => {
-    for (const unit of [undefined, "ms", "millisecond", "s", "seconds", "m", "minute", "h", "hour"])
+    for (const unit of [
+      undefined,
+      "ms",
+      "millisecond",
+      "s",
+      "seconds",
+      "m",
+      "minute",
+      "h",
+      "hour",
+    ])
       for (const float of [undefined, false, true]) {
-        const args = [other, lit(unit), ...(float === undefined ? [] : [lit(float)])];
+        const args = [
+          other,
+          lit(unit),
+          ...(float === undefined ? [] : [lit(float)]),
+        ];
         const outcome = exact(rule("diff").apply(ctx(args)));
         fc.assert(
           fc.property(value, value, ([d, z], [dt, zt]) =>
@@ -265,11 +342,17 @@ describe("exact Day.js getters, setters and arithmetic agree with Day.js", () =>
       "clone",
     ]) {
       const outcome = exact(rule(name).apply(ctx()));
-      fc.assert(fc.property(value, ([d, z]) => same(d[name](), evaluate(outcome, z))));
+      fc.assert(
+        fc.property(value, ([d, z]) => same(d[name](), evaluate(outcome, z)))
+      );
     }
     for (const pattern of ["HH:mm", "HH:mm:ss", "HH:mm:ss.SSS"]) {
       const outcome = exact(rule("format").apply(ctx([lit(pattern)])));
-      fc.assert(fc.property(value, ([d, z]) => same(d.format(pattern), evaluate(outcome, z))));
+      fc.assert(
+        fc.property(value, ([d, z]) =>
+          same(d.format(pattern), evaluate(outcome, z))
+        )
+      );
     }
   });
 
@@ -306,10 +389,19 @@ describe("exact Day.js factories agree with Day.js", () => {
   test("dayjs(ms), dayjs.utc(ms) and dayjs.unix(seconds) with literals", () => {
     fc.assert(
       fc.property(fc.integer({ min: -8.6e15, max: 8.6e15 }), (ms) => {
-        same(dayjs(ms), evaluate(exact(rule("()", true).apply(ctx([lit(ms)])))));
-        same(dayjs.utc(ms), evaluate(exact(rule("utc", true).apply(ctx([lit(ms)])))));
+        same(
+          dayjs(ms),
+          evaluate(exact(rule("()", true).apply(ctx([lit(ms)]))))
+        );
+        same(
+          dayjs.utc(ms),
+          evaluate(exact(rule("utc", true).apply(ctx([lit(ms)]))))
+        );
         const s = Math.trunc(ms / 1000);
-        same(dayjs.unix(s), evaluate(exact(rule("unix", true).apply(ctx([lit(s)])))));
+        same(
+          dayjs.unix(s),
+          evaluate(exact(rule("unix", true).apply(ctx([lit(s)]))))
+        );
       })
     );
   });
@@ -326,7 +418,9 @@ describe("exact Day.js factories agree with Day.js", () => {
         second: fc.integer({ min: 0, max: 59 }),
         millisecond: fc.integer({ min: 0, max: 999 }),
       }),
-      wallClockNearTransition(zone, 1900, 2100).filter((f) => f.year >= 100 && f.year <= 9999)
+      wallClockNearTransition(zone, 1900, 2100).filter(
+        (f) => f.year >= 100 && f.year <= 9999
+      )
     );
     fc.assert(
       fc.property(wallClock, fc.integer({ min: 0, max: 4 }), (f, form) => {
@@ -339,29 +433,48 @@ describe("exact Day.js factories agree with Day.js", () => {
           `${date}T${time}:${pad(f.second)}.${pad(f.millisecond, 3)}`,
           `${date}t${time}:${pad(f.second)}`,
         ][form];
-        same(dayjs(text), evaluate(exact(rule("()", true).apply(ctx([lit(text)])))));
-        same(dayjs.utc(text), evaluate(exact(rule("utc", true).apply(ctx([lit(text)])))));
+        same(
+          dayjs(text),
+          evaluate(exact(rule("()", true).apply(ctx([lit(text)]))))
+        );
+        same(
+          dayjs.utc(text),
+          evaluate(exact(rule("utc", true).apply(ctx([lit(text)]))))
+        );
       })
     );
     fc.assert(
       fc.property(
-        fc.integer({ min: Date.UTC(0, 0, 1) + 864e5, max: Date.UTC(9999, 11, 30) }),
+        fc.integer({
+          min: Date.UTC(0, 0, 1) + 864e5,
+          max: Date.UTC(9999, 11, 30),
+        }),
         fc.integer({ min: -14 * 60, max: 14 * 60 }),
         (ms, offsetMinutes) => {
           const utcText = new Date(ms).toISOString();
           const sign = offsetMinutes < 0 ? "-" : "+";
           const abs = Math.abs(offsetMinutes);
-          const local = new Date(ms + offsetMinutes * 60000).toISOString().slice(0, 23);
+          const local = new Date(ms + offsetMinutes * 60000)
+            .toISOString()
+            .slice(0, 23);
           const offsetText = `${local}${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
           for (const text of [utcText, offsetText]) {
-            same(dayjs(text), evaluate(exact(rule("()", true).apply(ctx([lit(text)])))));
-            same(dayjs.utc(text), evaluate(exact(rule("utc", true).apply(ctx([lit(text)])))));
+            same(
+              dayjs(text),
+              evaluate(exact(rule("()", true).apply(ctx([lit(text)]))))
+            );
+            same(
+              dayjs.utc(text),
+              evaluate(exact(rule("utc", true).apply(ctx([lit(text)]))))
+            );
           }
         }
       )
     );
     // Day.js reads the fraction digits as milliseconds as they are: ".1" is 1 ms
-    expect(rule("()", true).apply(ctx([lit("2026-10-19T12:00:00.1")])).kind).toBe("none");
+    expect(
+      rule("()", true).apply(ctx([lit("2026-10-19T12:00:00.1")])).kind
+    ).toBe("none");
     expect(rule("()", true).apply(ctx([lit("0050-01-01")])).kind).toBe("none");
   });
 
@@ -377,23 +490,38 @@ describe("exact Day.js factories agree with Day.js", () => {
   });
 
   test("dayjs.tz agrees on the instant from 1970, and documents the plugin's corner cases", () => {
-    const zones = ["America/New_York", "Europe/London", "Asia/Kolkata", "Australia/Lord_Howe"];
+    const zones = [
+      "America/New_York",
+      "Europe/London",
+      "Asia/Kolkata",
+      "Australia/Lord_Howe",
+    ];
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 4e12 }), fc.constantFrom(...zones), (ms, z) => {
-        const outcome = rule("tz", true).apply(ctx([lit(ms), lit(z)]));
-        expect(outcome.differences).toEqual(["dayjs-tz"]);
-        if (awayFromSystemDst(ms))
-          expect(evaluate(outcome).epochMilliseconds).toBe(dayjs.tz(ms, z).valueOf());
-      })
+      fc.property(
+        fc.integer({ min: 0, max: 4e12 }),
+        fc.constantFrom(...zones),
+        (ms, z) => {
+          const outcome = rule("tz", true).apply(ctx([lit(ms), lit(z)]));
+          expect(outcome.differences).toEqual(["dayjs-tz"]);
+          if (awayFromSystemDst(ms))
+            expect(evaluate(outcome).epochMilliseconds).toBe(
+              dayjs.tz(ms, z).valueOf()
+            );
+        }
+      )
     );
     // zones without transitions in those years fall back to any instant: keep 1970 to 9999
     const wallClock = fc
       .constantFrom(...zones)
-      .chain((z) => fc.tuple(wallClockNearTransition(z, 1990, 2030), fc.constant(z)))
+      .chain((z) =>
+        fc.tuple(wallClockNearTransition(z, 1990, 2030), fc.constant(z))
+      )
       .filter(([f]) => f.year >= 1970 && f.year <= 9999);
     fc.assert(
       fc.property(wallClock, ([f, z]) => {
-        const text = T.PlainDateTime.from(f).toString({ smallestUnit: "second" });
+        const text = T.PlainDateTime.from(f).toString({
+          smallestUnit: "second",
+        });
         const outcome = rule("tz", true).apply(ctx([lit(text), lit(z)]));
         expect(outcome.kind).toBe("rewrite");
         if (outcome.differences.includes("dayjs-tz-parse"))
@@ -411,9 +539,13 @@ describe("exact Day.js factories agree with Day.js", () => {
   test("isDayjs", () => {
     const outcome = exact(rule("isDayjs", true).apply(ctx([other])));
     fc.assert(
-      fc.property(value, ([d, z]) => same(dayjs.isDayjs(d), evaluate(outcome, undefined, z)))
+      fc.property(value, ([d, z]) =>
+        same(dayjs.isDayjs(d), evaluate(outcome, undefined, z))
+      )
     );
-    expect(evaluate(outcome, undefined, new Date())).toBe(dayjs.isDayjs(new Date()));
+    expect(evaluate(outcome, undefined, new Date())).toBe(
+      dayjs.isDayjs(new Date())
+    );
     // Day.js also recognizes objects marked as its own, from another copy of the library
     const marked = { text: "x", value: { kind: "dynamic", type: "object" } };
     expect(rule("isDayjs", true).apply(ctx([marked])).kind).toBe("none");
@@ -425,23 +557,34 @@ describe("exact plugin methods agree with Day.js", () => {
   test("utc(), local() and tz(zone)", () => {
     const toUtc = exact(rule("utc").apply(ctx()));
     const toLocal = exact(rule("local").apply(ctx()));
-    const zones = ["America/New_York", "Europe/London", "Asia/Kolkata", "Pacific/Chatham"];
+    const zones = [
+      "America/New_York",
+      "Europe/London",
+      "Asia/Kolkata",
+      "Pacific/Chatham",
+    ];
     fc.assert(
       fc.property(value, fc.constantFrom(...zones), ([d, z], target) => {
         same(d.utc(), evaluate(toUtc, z));
         same(d.local(), evaluate(toLocal, z));
         const tz = rule("tz").apply(ctx([lit(target)]));
         expect(tz.differences).toEqual(["dayjs-tz"]);
-        if (d.valueOf() >= 0 && d.valueOf() <= 4e12 && awayFromSystemDst(d.valueOf()))
-          expect(evaluate(tz, z).epochMilliseconds).toBe(d.tz(target).valueOf());
+        if (
+          d.valueOf() >= 0 &&
+          d.valueOf() <= 4e12 &&
+          awayFromSystemDst(d.valueOf())
+        )
+          expect(evaluate(tz, z).epochMilliseconds).toBe(
+            d.tz(target).valueOf()
+          );
       })
     );
   });
 
   test("dayjs.tz.guess()", () => {
-    expect(evaluate(exact(rule("guess", false, "DayjsTimezone").apply(ctx())))).toBe(
-      dayjs.tz.guess()
-    );
+    expect(
+      evaluate(exact(rule("guess", false, "DayjsTimezone").apply(ctx())))
+    ).toBe(dayjs.tz.guess());
   });
 });
 
@@ -461,7 +604,9 @@ describe("the shortcuts keep every value and every throw", () => {
     fc.constantFrom("()", "utc").chain((name) =>
       fc.oneof(
         fc.constant([name, []]),
-        fc.integer({ min: -8.6e15, max: 8.6e15 }).map((ms) => [name, [lit(ms)]]),
+        fc
+          .integer({ min: -8.6e15, max: 8.6e15 })
+          .map((ms) => [name, [lit(ms)]]),
         fc.constant([name, [dynamic("n", "number")]]),
         fc.constant([name, [dynamic("d", "date")]]),
         fc.constant([name, [dynamic("r", "Dayjs")]]),
@@ -473,7 +618,11 @@ describe("the shortcuts keep every value and every throw", () => {
     fc.constant(["unix", [dynamic("n", "number")]]),
     fc
       .tuple(
-        fc.constantFrom(dynamic("n", "number"), dynamic("d", "date"), dynamic("r", "Dayjs")),
+        fc.constantFrom(
+          dynamic("n", "number"),
+          dynamic("d", "date"),
+          dynamic("r", "Dayjs")
+        ),
         fc.constantFrom(...zones)
       )
       .map(([input, zone]) => ["tz", [input, zone]])
@@ -484,9 +633,20 @@ describe("the shortcuts keep every value and every throw", () => {
     fc.constantFrom(...zones).map((zone) => ["tz", [zone]])
   );
   const reading = fc.oneof(
-    fc.constantFrom(null, "valueOf", "unix", "toDate", "toString", "+", "`${}`"),
+    fc.constantFrom(
+      null,
+      "valueOf",
+      "unix",
+      "toDate",
+      "toString",
+      "+",
+      "`${}`"
+    ),
     fc
-      .tuple(fc.constantFrom("", "millisecond", "second", "minute", "hour"), fc.boolean())
+      .tuple(
+        fc.constantFrom("", "millisecond", "second", "minute", "hour"),
+        fc.boolean()
+      )
       .map(([unit, float]) => ["diff", unit, float]),
     fc.constantFrom("isBefore", "isAfter", "isSame").map((name) => [name])
   );
@@ -506,44 +666,76 @@ describe("the shortcuts keep every value and every throw", () => {
         : null;
     const build = ([f, ms], nested) => {
       let o;
-      if (f === null) o = { kind: "rewrite", text: "r", differences: [], precedence: "member" };
+      if (f === null)
+        o = {
+          kind: "rewrite",
+          text: "r",
+          differences: [],
+          precedence: "member",
+        };
       else {
         const args = f[1].map((a) => (a.text === "r" && nested ? nested : a));
-        if (args.some((a) => a === null)) return { kind: "none", reason: "inner" };
+        if (args.some((a) => a === null))
+          return { kind: "none", reason: "inner" };
         o = rule(f[0], true).apply(ctx(args));
         if (o.kind === "rewrite")
           o = {
             ...o,
             differences: [
-              ...new Set([...args.flatMap((a) => a.differences ?? []), ...o.differences]),
+              ...new Set([
+                ...args.flatMap((a) => a.differences ?? []),
+                ...o.differences,
+              ]),
             ],
           };
       }
       for (const [name, args] of ms)
-        o = next(o, (recv, recvShape) => rule(name).apply(ctx(args, { recv, recvShape })));
+        o = next(o, (recv, recvShape) =>
+          rule(name).apply(ctx(args, { recv, recvShape }))
+        );
       return o;
     };
     const next = (o, then) => {
       if (o.kind !== "rewrite") return o;
-      const out = then(o.precedence === "expression" ? `(${o.text})` : o.text, o.shape);
+      const out = then(
+        o.precedence === "expression" ? `(${o.text})` : o.text,
+        o.shape
+      );
       return out.kind === "rewrite"
-        ? { ...out, differences: [...new Set([...o.differences, ...out.differences])] }
+        ? {
+            ...out,
+            differences: [...new Set([...o.differences, ...out.differences])],
+          }
         : out;
     };
     const o = build([first, moves], asArg(build(inner)));
     if (last === null) return o;
-    if (last === "+") return next(o, (recv, shape) => valueOfOutcome("Dayjs", recv, '"', shape));
+    if (last === "+")
+      return next(o, (recv, shape) =>
+        valueOfOutcome("Dayjs", recv, '"', shape)
+      );
     if (last === "`${}`")
-      return next(o, (recv, shape) => toStringOutcome("Dayjs", recv, '"', shape));
+      return next(o, (recv, shape) =>
+        toStringOutcome("Dayjs", recv, '"', shape)
+      );
     if (typeof last === "string")
-      return next(o, (recv, recvShape) => rule(last).apply(ctx([], { recv, recvShape })));
+      return next(o, (recv, recvShape) =>
+        rule(last).apply(ctx([], { recv, recvShape }))
+      );
     const t = asArg(build(other));
     if (t === null) return { kind: "none", reason: "other" };
     const [name, unit, float] = last;
     const args = name === "diff" ? [t, lit(unit), lit(float)] : [t];
-    const measured = next(o, (recv, recvShape) => rule(name).apply(ctx(args, { recv, recvShape })));
+    const measured = next(o, (recv, recvShape) =>
+      rule(name).apply(ctx(args, { recv, recvShape }))
+    );
     return measured.kind === "rewrite"
-      ? { ...measured, differences: [...new Set([...t.differences, ...measured.differences])] }
+      ? {
+          ...measured,
+          differences: [
+            ...new Set([...t.differences, ...measured.differences]),
+          ],
+        }
       : measured;
   }
 
@@ -559,7 +751,13 @@ describe("the shortcuts keep every value and every throw", () => {
       instant.map((ms) => new Date(ms)),
       fc.constant(new Date(NaN))
     ),
-    zone: fc.constantFrom("UTC", "America/New_York", "Asia/Kathmandu", "Mars/Olympus", undefined),
+    zone: fc.constantFrom(
+      "UTC",
+      "America/New_York",
+      "Asia/Kathmandu",
+      "Mars/Olympus",
+      undefined
+    ),
   });
 
   test("chains of factories, zone moves and readings", () => {
@@ -576,14 +774,21 @@ describe("the shortcuts keep every value and every throw", () => {
   test("the texts they write", () => {
     const text = (first, moves = [], last = null) =>
       compose([[first, moves], [null, []], [null, []], last]).text;
-    expect(text(["()", []], [], "valueOf")).toBe("Temporal.Now.instant().epochMilliseconds");
+    expect(text(["()", []], [], "valueOf")).toBe(
+      "Temporal.Now.instant().epochMilliseconds"
+    );
     expect(text(["()", [dynamic("d", "date")]], [], "valueOf")).toBe(
       "Temporal.Instant.fromEpochMilliseconds(d.getTime()).epochMilliseconds"
     );
     expect(text(["()", []], [["utc", []]])).toBe(
       'Temporal.Now.zonedDateTimeISO("UTC").round({ smallestUnit: "millisecond", roundingMode: "floor" })'
     );
-    expect(text(["unix", [dynamic("n", "number")]], [["tz", [dynamic("zone", "string")]]])).toBe(
+    expect(
+      text(
+        ["unix", [dynamic("n", "number")]],
+        [["tz", [dynamic("zone", "string")]]]
+      )
+    ).toBe(
       "Temporal.Instant.fromEpochMilliseconds(n * 1000).toZonedDateTimeISO(zone)"
     );
   });
@@ -600,10 +805,18 @@ describe("each Day.js difference is real", () => {
   const local = (iso) => T.PlainDateTime.from(iso).toZonedDateTime(zone);
 
   test("dayjs-zones: a day added across London's DST change keeps Day.js's offset", () => {
-    const zoned = { settings: new Set(["dayjs:zones"]), localeConfigured: false };
-    const outcome = rule("add").apply(ctx([lit(1), lit("day")], { facts: zoned }));
+    const zoned = {
+      settings: new Set(["dayjs:zones"]),
+      localeConfigured: false,
+    };
+    const outcome = rule("add").apply(
+      ctx([lit(1), lit("day")], { facts: zoned })
+    );
     const d = dayjs.tz("2026-03-28 12:00", "Europe/London").add(1, "day");
-    const z = evaluate(outcome, T.ZonedDateTime.from("2026-03-28T12:00[Europe/London]"));
+    const z = evaluate(
+      outcome,
+      T.ZonedDateTime.from("2026-03-28T12:00[Europe/London]")
+    );
     differs("dayjs-zones", outcome, d.valueOf(), z.epochMilliseconds);
   });
 
@@ -611,7 +824,10 @@ describe("each Day.js difference is real", () => {
     const outcome = rule("tz").apply(ctx([lit("America/New_York")]));
     const ms = -123046875001;
     const d = dayjs(ms).tz("America/New_York");
-    const z = evaluate(outcome, T.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zone));
+    const z = evaluate(
+      outcome,
+      T.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zone)
+    );
     differs("dayjs-tz", outcome, d.valueOf(), z.epochMilliseconds);
   });
 
@@ -631,8 +847,15 @@ describe("each Day.js difference is real", () => {
     } finally {
       globalThis.Date = RealDate;
     }
-    const outcome = rule("tz", true).apply(ctx([lit("2026-11-01 01:30"), lit("America/New_York")]));
-    differs("dayjs-tz-parse", outcome, d.valueOf(), evaluate(outcome).epochMilliseconds);
+    const outcome = rule("tz", true).apply(
+      ctx([lit("2026-11-01 01:30"), lit("America/New_York")])
+    );
+    differs(
+      "dayjs-tz-parse",
+      outcome,
+      d.valueOf(),
+      evaluate(outcome).epochMilliseconds
+    );
   });
 
   test("dayjs-dst-steps: months go through the first, where 02:47 was skipped in 1990", () => {
@@ -660,8 +883,10 @@ describe("each Day.js difference is real", () => {
       "dayjs-years",
       start,
       d.startOf("year").valueOf(),
-      evaluate(start, T.Instant.fromEpochMilliseconds(d.valueOf()).toZonedDateTimeISO("UTC"))
-        .epochMilliseconds
+      evaluate(
+        start,
+        T.Instant.fromEpochMilliseconds(d.valueOf()).toZonedDateTimeISO("UTC")
+      ).epochMilliseconds
     );
     const format = rule("format").apply(ctx([lit("YYYY-MM-DD")]));
     const text = "+010000-01-01T00:00:00Z";
@@ -680,12 +905,18 @@ describe("each Day.js difference is real", () => {
       "dayjs-utc-mode",
       outcome,
       dayjs(0).isUTC(),
-      evaluate(outcome, T.Instant.fromEpochMilliseconds(0).toZonedDateTimeISO("UTC"))
+      evaluate(
+        outcome,
+        T.Instant.fromEpochMilliseconds(0).toZonedDateTimeISO("UTC")
+      )
     );
   });
 
   test("dayjs-plugins: devHelper warns about diff() without a date, the rewrite does not", () => {
-    const facts = { settings: new Set(["dayjs:plugin:devHelper"]), localeConfigured: false };
+    const facts = {
+      settings: new Set(["dayjs:plugin:devHelper"]),
+      localeConfigured: false,
+    };
     const outcome = rule("diff").apply(ctx([], { facts }));
     const warnings = [];
     const warn = console.warn;
@@ -715,30 +946,44 @@ describe("plugins that patch Day.js's own methods", () => {
   });
   const iso = lit("2026-10-19T12:00");
   test("badMutable leaves nothing to rewrite, preParsePostFormat no strings or formats", () => {
-    expect(rule("add").apply(ctx([lit(1), lit("day")], { facts: using("badMutable") })).kind).toBe(
-      "none"
-    );
-    expect(rule("()", true).apply(ctx([iso], { facts: using("preParsePostFormat") })).kind).toBe(
-      "none"
-    );
     expect(
-      rule("format").apply(ctx([lit("HH:mm")], { facts: using("preParsePostFormat") })).kind
+      rule("add").apply(
+        ctx([lit(1), lit("day")], { facts: using("badMutable") })
+      ).kind
     ).toBe("none");
     expect(
-      exact(rule("add").apply(ctx([lit(1), lit("day")], { facts: using("preParsePostFormat") })))
+      rule("()", true).apply(ctx([iso], { facts: using("preParsePostFormat") }))
         .kind
+    ).toBe("none");
+    expect(
+      rule("format").apply(
+        ctx([lit("HH:mm")], { facts: using("preParsePostFormat") })
+      ).kind
+    ).toBe("none");
+    expect(
+      exact(
+        rule("add").apply(
+          ctx([lit(1), lit("day")], { facts: using("preParsePostFormat") })
+        )
+      ).kind
     ).toBe("rewrite");
   });
   test("devHelper's warnings and unknown plugins are a documented difference", () => {
-    expect(rule("()", true).apply(ctx([iso], { facts: using("devHelper") })).differences).toEqual([
-      "dayjs-plugins",
-    ]);
     expect(
-      exact(rule("add").apply(ctx([lit(1), lit("day")], { facts: using("devHelper") }))).kind
+      rule("()", true).apply(ctx([iso], { facts: using("devHelper") }))
+        .differences
+    ).toEqual(["dayjs-plugins"]);
+    expect(
+      exact(
+        rule("add").apply(
+          ctx([lit(1), lit("day")], { facts: using("devHelper") })
+        )
+      ).kind
     ).toBe("rewrite");
-    expect(rule("add").apply(ctx([lit(1), lit("day")], { facts: using("?") })).differences).toEqual(
-      ["dayjs-plugins"]
-    );
+    expect(
+      rule("add").apply(ctx([lit(1), lit("day")], { facts: using("?") }))
+        .differences
+    ).toEqual(["dayjs-plugins"]);
   });
   test("plugins that only add inputs, units or tokens the catalog never rewrites change nothing", () => {
     const facts = using(
@@ -750,10 +995,16 @@ describe("plugins that patch Day.js's own methods", () => {
       "buddhistEra",
       "weekOfYear"
     );
-    expect(exact(rule("()", true).apply(ctx([iso], { facts }))).kind).toBe("rewrite");
-    expect(exact(rule("format").apply(ctx([lit("HH:mm:ss.SSS")], { facts }))).kind).toBe("rewrite");
+    expect(exact(rule("()", true).apply(ctx([iso], { facts }))).kind).toBe(
+      "rewrite"
+    );
     expect(
-      rule("format").apply(ctx([lit("HH:mm:ss.SSS")], { facts: using("advancedFormat") })).kind
+      exact(rule("format").apply(ctx([lit("HH:mm:ss.SSS")], { facts }))).kind
+    ).toBe("rewrite");
+    expect(
+      rule("format").apply(
+        ctx([lit("HH:mm:ss.SSS")], { facts: using("advancedFormat") })
+      ).kind
     ).toBe("none");
     expect(rule("add").apply(ctx([lit(1), lit("quarter")])).kind).toBe("none");
   });
@@ -761,10 +1012,16 @@ describe("plugins that patch Day.js's own methods", () => {
 
 describe("the catalog covers Day.js's API", () => {
   test("every Dayjs method and dayjs function has a rule", () => {
-    const methods = Object.getOwnPropertyNames(dayjs.prototype).filter((n) => n !== "constructor");
-    expect(methods.filter((n) => !findRule("Dayjs", false, n, "call"))).toEqual([]);
+    const methods = Object.getOwnPropertyNames(dayjs.prototype).filter(
+      (n) => n !== "constructor"
+    );
+    expect(methods.filter((n) => !findRule("Dayjs", false, n, "call"))).toEqual(
+      []
+    );
     const statics = ["extend", "locale", "isDayjs", "unix", "utc", "tz"];
-    expect(statics.filter((n) => !findRule("Dayjs", true, n, "call"))).toEqual([]);
+    expect(statics.filter((n) => !findRule("Dayjs", true, n, "call"))).toEqual(
+      []
+    );
     expect(findRule("Dayjs", true, "()", "call")).toBeDefined();
     for (const n of ["guess", "setDefault"])
       expect(findRule("DayjsTimezone", false, n, "call")).toBeDefined();
