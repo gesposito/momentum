@@ -65,11 +65,13 @@ tooling, and everything runs through Bun from there:
 
 ```sh
 bun install
+bun run check           # type check, format check, oxlint, then the Jest run below
 bun run test            # Luxon's suite on Jest; Node's native Temporal, or temporal-polyfill on older Node
 bun run test:polyfill   # the same suite with the polyfill forced
 bun run test:opt-out    # the same suite with Settings.temporalNative = false
 bun run test:bun        # the same suite on bun test, on Bun's native Temporal
 bun run typecheck       # type check of both packages
+bun run lint            # oxlint on momentum's own code
 bun fmt                 # format the code (bun fmt --check: fail if a file needs formatting)
 bun run build           # bundles + declarations
 bun run benchmark       # Luxon's benchmark cases, ported to mitata (Bun)
@@ -108,8 +110,9 @@ FC_NUM_RUNS=20000 bun run jest packages/luxon/test/momentum
 FC_SEED=-1819918769 FC_PATH="12:3" bun run jest -t "name of the test"
 ```
 
-`mise.toml` pins Node 26 and Bun 1.4.5, so with [mise](https://mise.jdx.dev) the tests run on Node's
-native Temporal. `bun run test` is the reference run. `bun run test:bun` compares its failures with
+`mise.toml` pins Node 26 and Bun 1.4.5 (`packageManager` names the same Bun), so with
+[mise](https://mise.jdx.dev) the tests run on Node's native Temporal. `bun run test` is the
+reference run. `bun run test:bun` compares its failures with
 `packages/luxon/test/bun-known-failures.txt`, the tests that fail only because of Bun's engine:
 three on every platform (JavaScriptCore puts plain spaces in date ranges, and Bun's snapshots do
 not call `toJSON()`) and twenty-one more on macOS, where Bun uses Apple's ICU (Latin digits for
@@ -130,14 +133,18 @@ tests' imports at the dayjs package's entry points, and `packages/date-fns/scrip
 date-fns.
 
 The code is formatted with `bun fmt`, Bun's Prettier-compatible formatter, with the options in
-the `[fmt]` section of `bunfig.toml`: lines of 100 columns and trailing commas where ES5 allows
-them, the style Luxon's code came with. It leaves out the vendored code, which stays as its
+the `[fmt]` section of `bunfig.toml`: Prettier's default 80 columns and trailing commas where ES5
+allows them, as Luxon's code came with. It leaves out the vendored code, which stays as its
 authors wrote it, the migration tool's fixture projects, which its tests compare byte for byte,
 and Markdown, which is wrapped by hand. `bun fmt --check` fails when a file needs formatting, and
 `bun fmt --staged` formats just the files about to be committed. `.git-blame-ignore-revs` lists
-the commit that reformatted the code, which GitHub's blame skips, and so does a clone after
-`git config blame.ignoreRevsFile .git-blame-ignore-revs`. The root `tsconfig.json` only
-references the two packages, so `bun check` at the root type-checks both, like `tsc -b`.
+the commits that reformatted the code, which GitHub's blame skips, and so does a clone after
+`git config blame.ignoreRevsFile .git-blame-ignore-revs`. oxlint (`bun run lint`) checks the code
+with its default rules and fails on any warning; `.oxlintrc.json` leaves out what `bun fmt` leaves
+out. The root `tsconfig.json` only references the two packages, so `bun run typecheck`
+(`bun check --no-script` at the root) type-checks both, like `tsc -b`. `bun run check` runs the
+type check, the format check, oxlint and `bun run test`, in that order, and CI runs the same
+steps.
 
 ## License
 
