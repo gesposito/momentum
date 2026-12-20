@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // oxlint's default rules on momentum's own code: like the [fmt] section of
+  // bunfig.toml, skip the vendored code and the fixture projects
+  "ignorePatterns": [
+    // vendored as they are, by the sync scripts
+    "packages/dayjs/src/",
+    "packages/dayjs/test/",
+    "packages/dayjs/types/",
+    "packages/date-fns/core/",
+    "packages/date-fns/tz/",
+    "packages/date-fns/utc/",
+    // Luxon's tests, vendored by sync-tests.ts, apart from momentum's own
+    "packages/luxon/test/*",
+    "!packages/luxon/test/setupTests.js",
+    "!packages/luxon/test/parity/",
+    "!packages/luxon/test/momentum/",
+    // the migration tool's fixture projects, compared byte for byte
+    "packages/migrate/test/fixtures/",
+    // build output, coverage, and the rewritten copies of the vendored suites
+    "build/",
+    "coverage/",
+    ".rewritten/",
+    // Claude Code's settings and generated skills
+    ".claude/"
+  ]
+}
