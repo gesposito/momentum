@@ -22,7 +22,7 @@
         "moment": "2.29.2",
         "moment-timezone": "0.5.31",
         "temporal-polyfill": "^1.0.9",
-        "typescript": "~7.0.2",
+        "typescript": "7.0.2",
         "vitest": "5.0.5",
       },
     },
