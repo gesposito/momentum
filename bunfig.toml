@@ -15,10 +15,13 @@ preload = ["./packages/luxon/test/setupTests.js"]
 pathIgnorePatterns = ["packages/dayjs/**", "packages/date-fns/**"]
 
 [fmt]
-# bun fmt: Prettier's options, in the style Luxon's code came with
-printWidth = 100
+# bun fmt: Prettier's options at the default 80 columns, with the trailing commas of the style
+# Luxon's code came with
 trailingComma = "es5"
 ignorePatterns = [
+  # Claude Code's settings and generated skills: bun fmt does not read the global git ignore,
+  # which lists .claude/settings.local.json
+  ".claude/**",
   # Markdown is wrapped by hand, with tables in the compact form that Prettier would pad
   "*.md",
   # vendored as they are, by the sync scripts
