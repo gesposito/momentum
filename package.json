@@ -46,9 +46,9 @@
     "release:approve": "bun scripts/release-approve.ts"
   },
   "devDependencies": {
-    "@babel/core": "^8.1.4",
-    "@babel/preset-env": "^8.1.4",
-    "@babel/preset-typescript": "^8.0.7",
+    "@babel/core": "^8.1.8",
+    "@babel/preset-env": "^8.1.5",
+    "@babel/preset-typescript": "^8.1.8",
     "@date-fns/tz": "1.5.0",
     "@date-fns/utc": "2.1.1",
     "@types/bun": "1.4.5",
@@ -62,9 +62,9 @@
     "mockdate": "2.0.5",
     "moment": "2.29.2",
     "moment-timezone": "0.5.31",
-    "oxlint": "1.97.0",
+    "oxlint": "1.98.0",
     "temporal-polyfill": "^1.0.9",
     "typescript": "7.0.2",
-    "vitest": "5.0.5"
+    "vitest": "5.1.2"
   }
 }
