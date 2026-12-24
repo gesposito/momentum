@@ -10,8 +10,7 @@
 const root = new URL("..", import.meta.url).pathname;
 const packages = ["@momentum-js/luxon", "@momentum-js/migrate"];
 const version =
-  process.argv[2] ??
-  (await Bun.file(`${root}packages/luxon/package.json`).json()).version;
+  process.argv[2] ?? (await Bun.file(`${root}packages/luxon/package.json`).json()).version;
 
 interface Staged {
   id: string;
@@ -59,9 +58,7 @@ if (user === "") fail("still not logged in to npm");
 function stagedVersion(name: string): Staged {
   const list = run(["npm", "stage", "list", name, "--json"]);
   if (!list.ok) fail(`npm stage list ${name} failed:\n${list.err}`);
-  const items = (JSON.parse(list.out) as Staged[]).filter(
-    (s) => s.version === version
-  );
+  const items = (JSON.parse(list.out) as Staged[]).filter((s) => s.version === version);
   if (items.length !== 1)
     fail(
       `${name}@${version} is ${items.length === 0 ? "not staged" : `staged ${items.length} times`}: ` +
@@ -70,23 +67,15 @@ function stagedVersion(name: string): Staged {
   return items[0];
 }
 const pending = packages.filter((name) => {
-  const published = run([
-    "npm",
-    "view",
-    `${name}@${version}`,
-    "version",
-  ]).out.trim();
-  if (published === version)
-    console.log(`${name}@${version} is already published`);
+  const published = run(["npm", "view", `${name}@${version}`, "version"]).out.trim();
+  if (published === version) console.log(`${name}@${version} is already published`);
   return published !== version;
 });
 let staged = pending.map(stagedVersion);
 // npm checks a staged version for a few minutes and refuses to approve it meanwhile
 for (let i = 0; staged.some((s) => s.status === "validating"); i++) {
-  if (i === 0)
-    process.stdout.write("npm is still validating the staged versions");
-  if (i === 60)
-    fail("npm is still validating after 15 minutes; nothing was approved");
+  if (i === 0) process.stdout.write("npm is still validating the staged versions");
+  if (i === 60) fail("npm is still validating after 15 minutes; nothing was approved");
   process.stdout.write(".");
   await Bun.sleep(15_000);
   staged = pending.map(stagedVersion);
@@ -106,8 +95,7 @@ else {
 // 3. one code for both, asked again only when it no longer works
 const ask = () => {
   const code = prompt("\nOne-time password:")?.trim() ?? "";
-  if (!/^\d{6,8}$/.test(code))
-    fail("no one-time password given; nothing was approved");
+  if (!/^\d{6,8}$/.test(code)) fail("no one-time password given; nothing was approved");
   return code;
 };
 let otp = staged.length > 0 ? ask() : "";
@@ -120,8 +108,7 @@ for (const s of staged) {
       break;
     }
     const expired = /EOTP|one-time pass/i.test(r.err);
-    if (!expired || attempt === 3)
-      fail(`npm stage approve failed for ${s.packageName}:\n${r.err}`);
+    if (!expired || attempt === 3) fail(`npm stage approve failed for ${s.packageName}:\n${r.err}`);
     console.log("The code was refused (expired?).");
     otp = ask();
   }
@@ -129,50 +116,26 @@ for (const s of staged) {
 
 // 4. the registry serves what was approved (it can take a few minutes after the approval)
 for (const s of staged) {
-  process.stdout.write(
-    `waiting for ${s.packageName}@${s.version} on the registry`
-  );
+  process.stdout.write(`waiting for ${s.packageName}@${s.version} on the registry`);
   let shasum = "";
   for (let i = 0; i < 60 && shasum === ""; i++) {
-    shasum = run([
-      "npm",
-      "view",
-      `${s.packageName}@${s.version}`,
-      "dist.shasum",
-    ]).out.trim();
+    shasum = run(["npm", "view", `${s.packageName}@${s.version}`, "dist.shasum"]).out.trim();
     if (shasum === "") {
       process.stdout.write(".");
       await Bun.sleep(10_000);
     }
   }
   console.log("");
-  if (shasum === "")
-    fail(
-      `${s.packageName}@${s.version} is not on the registry after 10 minutes`
-    );
+  if (shasum === "") fail(`${s.packageName}@${s.version} is not on the registry after 10 minutes`);
   if (/^[0-9a-f]{40}$/.test(s.shasum ?? "") && shasum !== s.shasum)
-    fail(
-      `${s.packageName}@${s.version}: the registry serves ${shasum}, ${s.shasum} was staged`
-    );
+    fail(`${s.packageName}@${s.version}: the registry serves ${shasum}, ${s.shasum} was staged`);
   console.log(`${s.packageName}@${s.version} is published (shasum ${shasum})`);
 }
 
 // 5. the GitHub release, drafted beforehand with its notes
 const tag = `v${version}`;
-const draft = run([
-  "gh",
-  "release",
-  "view",
-  tag,
-  "--json",
-  "isDraft",
-  "--jq",
-  ".isDraft",
-]);
-if (!draft.ok)
-  console.log(
-    `\nNo GitHub release ${tag} to publish (gh: ${draft.err.trim()}).`
-  );
+const draft = run(["gh", "release", "view", tag, "--json", "isDraft", "--jq", ".isDraft"]);
+if (!draft.ok) console.log(`\nNo GitHub release ${tag} to publish (gh: ${draft.err.trim()}).`);
 else if (draft.out.trim() === "true") {
   const r = run(["gh", "release", "edit", tag, "--draft=false", "--latest"]);
   if (!r.ok) fail(`gh release edit ${tag} failed:\n${r.err}`);

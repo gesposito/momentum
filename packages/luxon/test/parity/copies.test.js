@@ -15,16 +15,10 @@ describe("a DateTime behind a Proxy or copied property by property", () => {
   function check(copy) {
     expect(copy.hour).toBe(11);
     expect(copy.toISO()).toBe("2017-05-15T11:00:00.000+02:00");
-    expect(copy.plus({ days: 1 }).toISO()).toBe(
-      "2017-05-16T11:00:00.000+02:00"
-    );
+    expect(copy.plus({ days: 1 }).toISO()).toBe("2017-05-16T11:00:00.000+02:00");
     expect(copy.startOf("month").toISO()).toBe("2017-05-01T00:00:00.000+02:00");
-    expect(copy.setZone("Asia/Tokyo").toISO()).toBe(
-      "2017-05-15T18:00:00.000+09:00"
-    );
-    expect(copy.toFormat("yyyy-MM-dd HH:mm ZZ")).toBe(
-      "2017-05-15 11:00 +02:00"
-    );
+    expect(copy.setZone("Asia/Tokyo").toISO()).toBe("2017-05-15T18:00:00.000+09:00");
+    expect(copy.toFormat("yyyy-MM-dd HH:mm ZZ")).toBe("2017-05-15 11:00 +02:00");
     expect(copy.weekNumber).toBe(20);
     expect(copy.ordinal).toBe(135);
   }

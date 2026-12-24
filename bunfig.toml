@@ -15,6 +15,7 @@ preload = ["./packages/luxon/test/setupTests.js"]
 pathIgnorePatterns = ["packages/dayjs/**", "packages/date-fns/**"]
 
 [fmt]
+printWidth = 100
 # bun fmt: Prettier's options at the default 80 columns, with the trailing commas of the style
 # Luxon's code came with
 trailingComma = "es5"

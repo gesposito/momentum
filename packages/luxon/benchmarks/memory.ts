@@ -34,13 +34,9 @@ const momentum = await import("../build/momentum.js").catch(() => {
   throw new Error("build/momentum.js is missing; run `bun run build` first");
 });
 const luxon = (await import("luxon")) as unknown as typeof momentum;
-if (process.env.MOMENTUM_TEMPORAL_NATIVE === "false")
-  momentum.Settings.temporalNative = false;
+if (process.env.MOMENTUM_TEMPORAL_NATIVE === "false") momentum.Settings.temporalNative = false;
 
-type Lib = Pick<
-  typeof momentum,
-  "DateTime" | "Duration" | "Interval" | "Settings"
->;
+type Lib = Pick<typeof momentum, "DateTime" | "Duration" | "Interval" | "Settings">;
 const libs: [string, Lib][] = [
   ["momentum", momentum],
   ["luxon", luxon],
@@ -72,10 +68,7 @@ interface Retained {
 }
 
 // heap retained by `count` values produced by `make`, per value
-function retainedPerInstance(
-  make: (i: number) => unknown,
-  count: number
-): Retained {
+function retainedPerInstance(make: (i: number) => unknown, count: number): Retained {
   // allocated at its full length before the heap is measured
   // oxlint-disable-next-line unicorn/no-new-array -- count is a length
   const keep: unknown[] = new Array(count).fill(null);
@@ -110,11 +103,7 @@ function retainedByCaches(run: () => void): string {
   return isBun ? kb(heap) : `${kb(heap)} heap, ${kb(rss)} rss`;
 }
 
-function instanceCases({
-  DateTime,
-  Duration,
-  Interval,
-}: Lib): [string, (i: number) => unknown][] {
+function instanceCases({ DateTime, Duration, Interval }: Lib): [string, (i: number) => unknown][] {
   const start = DateTime.fromMillis(base);
   return [
     ["DateTime (system zone)", (i) => DateTime.fromMillis(base + i * 60000)],
@@ -123,10 +112,7 @@ function instanceCases({
       (i) => DateTime.fromMillis(base + i * 60000, { zone: "Europe/Paris" }),
     ],
     ["Duration", (i) => Duration.fromObject({ hours: i, minutes: 30 })],
-    [
-      "Interval",
-      (i) => Interval.fromDateTimes(start, start.plus({ minutes: i + 1 })),
-    ],
+    ["Interval", (i) => Interval.fromDateTimes(start, start.plus({ minutes: i + 1 }))],
   ];
 }
 
@@ -142,26 +128,18 @@ const engine =
     : typeof globalThis.Temporal === "object"
       ? "native"
       : "none";
-const core = momentum.Settings.temporalNative
-  ? "Temporal-native"
-  : "Luxon's algorithms";
-console.log(
-  `runtime: ${runtime}, Temporal: ${engine}, momentum core: ${core}\n`
-);
+const core = momentum.Settings.temporalNative ? "Temporal-native" : "Luxon's algorithms";
+console.log(`runtime: ${runtime}, Temporal: ${engine}, momentum core: ${core}\n`);
 
 const perInstanceRows: Record<string, Record<string, string>> = {};
 for (const [name, lib] of libs) {
   lib.Settings.resetCaches();
   for (const [label, make] of instanceCases(lib)) {
     perInstanceRows[label] ??= {};
-    perInstanceRows[label][name] = perInstance(
-      retainedPerInstance(make, COUNT)
-    );
+    perInstanceRows[label][name] = perInstance(retainedPerInstance(make, COUNT));
   }
 }
-console.log(
-  `retained per instance (${COUNT.toLocaleString("en-US")} instances)`
-);
+console.log(`retained per instance (${COUNT.toLocaleString("en-US")} instances)`);
 console.table(perInstanceRows);
 
 const cacheLabel = `${zones.length} zones touched`;
@@ -169,8 +147,7 @@ const cacheRows: Record<string, Record<string, string>> = { [cacheLabel]: {} };
 for (const [name, lib] of libs) {
   lib.Settings.resetCaches();
   cacheRows[cacheLabel][name] = retainedByCaches(() => {
-    for (const zone of zones)
-      void lib.DateTime.fromMillis(base, { zone }).offset;
+    for (const zone of zones) void lib.DateTime.fromMillis(base, { zone }).offset;
   });
 }
 console.log("retained by zone caches");
@@ -178,9 +155,7 @@ console.table(cacheRows);
 
 const bundles: Record<string, string> = {
   momentum: fileURLToPath(new URL("../build/momentum.min.js", import.meta.url)),
-  luxon: fileURLToPath(
-    new URL("../node_modules/luxon/build/global/luxon.min.js", import.meta.url)
-  ),
+  luxon: fileURLToPath(new URL("../node_modules/luxon/build/global/luxon.min.js", import.meta.url)),
 };
 const sizeRows: Record<string, Record<string, string>> = {
   minified: {},

@@ -53,9 +53,7 @@ export function hasTemporal(): boolean {
 export function isRangeError(error: unknown): boolean {
   return (
     error instanceof RangeError ||
-    (typeof error === "object" &&
-      error !== null &&
-      (error as Error).name === "RangeError")
+    (typeof error === "object" && error !== null && (error as Error).name === "RangeError")
   );
 }
 
@@ -85,10 +83,7 @@ export function offsetTimeZoneId(minutes: number): string | null {
  * time zone identifiers, not ISO strings that carry one.
  */
 export function zonedDateTime(ts: number, timeZone: string): ZonedDateTime {
-  return new (temporal().ZonedDateTime)(
-    BigInt(Math.trunc(ts)) * 1_000_000n,
-    timeZone
-  );
+  return new (temporal().ZonedDateTime)(BigInt(Math.trunc(ts)) * 1_000_000n, timeZone);
 }
 
 export function offsetMinutes(zdt: ZonedDateTime): number {
@@ -123,10 +118,7 @@ export function wallClock(zdt: ZonedDateTime): GregorianDateTime {
  * report) shift the instant and read it in UTC instead. Throws a RangeError when the result is not
  * representable.
  */
-export function wallClockAtOffset(
-  ts: number,
-  minutes: number
-): GregorianDateTime {
+export function wallClockAtOffset(ts: number, minutes: number): GregorianDateTime {
   const id = offsetTimeZoneId(minutes);
   return wallClock(
     id === null
@@ -208,8 +200,7 @@ export function resolveWallClock(
     if (
       isRepresentableTs(later) &&
       offsetAt(timeZone, later) === offsetGuess &&
-      pdt.toZonedDateTime(timeZone, { disambiguation: "later" })
-        .epochMilliseconds === later
+      pdt.toZonedDateTime(timeZone, { disambiguation: "later" }).epochMilliseconds === later
     ) {
       return { ts: later, o: offsetGuess, fields: requested, wasHole: false };
     }
@@ -259,8 +250,7 @@ function rollOver(f: GregorianDateTime): GregorianDateTime {
   // the year, and the rest is carried near the year 2000, so that every intermediate date is
   // representable wherever the year and the result lie in Temporal's range. Temporal.Duration
   // rejects mixed signs, so the months, the days and the time of day are added one at a time.
-  const ms =
-      f.hour * 3600000 + f.minute * 60000 + f.second * 1000 + f.millisecond,
+  const ms = f.hour * 3600000 + f.minute * 60000 + f.second * 1000 + f.millisecond,
     monthCycles = Math.floor((f.month - 1) / CYCLE_MONTHS),
     dayCycles = Math.floor((f.day - 1) / CYCLE_DAYS),
     msCycles = Math.floor(ms / CYCLE_MS),
@@ -329,10 +319,7 @@ function rangeEnd(timeZone: string, direction: "next" | "previous"): RangeEnd {
   const known = direction === "next" ? rangeStarts : rangeEnds;
   let found = known.get(timeZone);
   if (found === undefined) {
-    const zdt = zonedDateTime(
-        direction === "next" ? -MAX_EPOCH_MS : MAX_EPOCH_MS,
-        timeZone
-      ),
+    const zdt = zonedDateTime(direction === "next" ? -MAX_EPOCH_MS : MAX_EPOCH_MS, timeZone),
       t = zdt.getTimeZoneTransition(direction);
     found = {
       transition: t ? t.epochMilliseconds : null,
@@ -343,11 +330,7 @@ function rangeEnd(timeZone: string, direction: "next" | "previous"): RangeEnd {
   return found;
 }
 
-function agrees(
-  end: RangeEnd,
-  transition: number | null,
-  offset: number
-): boolean {
+function agrees(end: RangeEnd, transition: number | null, offset: number): boolean {
   return end.transition === transition && end.offset === offset;
 }
 

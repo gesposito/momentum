@@ -16,11 +16,7 @@ const MS_PER_DAY = 86400000;
  * Days since 1970-01-01 of a proleptic Gregorian date. The month may lie outside 1..12 and the
  * day outside the month's length; both roll over, the way `Date.UTC()` behaves.
  */
-export function daysFromCivil(
-  year: number,
-  month: number,
-  day: number
-): number {
+export function daysFromCivil(year: number, month: number, day: number): number {
   const monthIndex = month - 1,
     yearShift = Math.floor(monthIndex / 12),
     m = monthIndex - yearShift * 12 + 1,
@@ -46,11 +42,7 @@ export function civilFromDays(days: number): {
     era = Math.floor(z / 146097),
     doe = z - era * 146097,
     yoe = Math.floor(
-      (doe -
-        Math.floor(doe / 1460) +
-        Math.floor(doe / 36524) -
-        Math.floor(doe / 146096)) /
-        365
+      (doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365
     ),
     y = yoe + era * 400,
     doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100)),
@@ -76,11 +68,7 @@ export function dayOfWeek(year: number, month: number, day: number): number {
  */
 export function msFromCivil(fields: GregorianDateTime): number {
   const ms =
-    daysFromCivil(
-      Math.trunc(fields.year),
-      Math.trunc(fields.month),
-      Math.trunc(fields.day)
-    ) *
+    daysFromCivil(Math.trunc(fields.year), Math.trunc(fields.month), Math.trunc(fields.day)) *
       MS_PER_DAY +
     Math.trunc(fields.hour) * 3600000 +
     Math.trunc(fields.minute) * 60000 +

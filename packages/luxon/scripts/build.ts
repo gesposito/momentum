@@ -40,9 +40,7 @@ for (const result of results) {
   }
   for (const output of result.outputs) {
     if (output.kind !== "sourcemap") {
-      console.log(
-        `${output.path.replace(root, "")}  ${(output.size / 1024).toFixed(1)} kB`
-      );
+      console.log(`${output.path.replace(root, "")}  ${(output.size / 1024).toFixed(1)} kB`);
     }
   }
 }
@@ -65,9 +63,7 @@ const shaken = await Bun.build({
 await rm(probe);
 const shakenText = shaken.success ? await shaken.outputs[0].text() : "";
 if (!shaken.success || shakenText.includes("toISOWeekDate")) {
-  console.error(
-    "Tree-shaking check failed: importing FixedOffsetZone alone bundles DateTime."
-  );
+  console.error("Tree-shaking check failed: importing FixedOffsetZone alone bundles DateTime.");
   process.exit(1);
 }
 const shakenSize = (shakenText.length / 1024).toFixed(1);

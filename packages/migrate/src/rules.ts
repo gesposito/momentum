@@ -181,19 +181,13 @@ const shaped = (o: Outcome, shape: Shape | undefined): Outcome =>
   o.kind === "rewrite" && shape !== undefined ? { ...o, shape } : o;
 
 /** `instant.toZonedDateTimeISO(zone)`, with its shape when the zone cannot throw. */
-function zonedInstant(
-  instant: string,
-  zone: string
-): { text: string; shape?: Shape } {
+function zonedInstant(instant: string, zone: string): { text: string; shape?: Shape } {
   const text = `${instant}.toZonedDateTimeISO(${zone})`;
   return safeZone(zone) ? { text, shape: { instant } } : { text };
 }
 
 /** The current time floored to the millisecond, in the system zone or the literal one given. */
-function roundedNow(
-  quote: string,
-  zone = systemZone
-): { text: string; shape?: Shape } {
+function roundedNow(quote: string, zone = systemZone): { text: string; shape?: Shape } {
   const options = `{ smallestUnit: ${str("millisecond", quote)}, roundingMode: ${str("floor", quote)} }`;
   const text = `Temporal.Now.zonedDateTimeISO(${zone === systemZone ? "" : zone}).round(${options})`;
   return safeZone(zone) ? { text, shape: { now: options } } : { text };
@@ -224,8 +218,7 @@ function inZone(
   shape: Shape | undefined,
   zone: string
 ): { text: string; shape?: Shape } {
-  if (shape !== undefined && "instant" in shape)
-    return zonedInstant(shape.instant, zone);
+  if (shape !== undefined && "instant" in shape) return zonedInstant(shape.instant, zone);
   const safe = safeZone(zone);
   if (shape !== undefined && "now" in shape && safe)
     return {
@@ -257,15 +250,7 @@ function pluralUnit(name: string): string | null {
   const plural = k.endsWith("s") ? k : `${k}s`;
   return durationUnits.includes(plural) ? plural : null;
 }
-const fieldUnits = [
-  "year",
-  "month",
-  "day",
-  "hour",
-  "minute",
-  "second",
-  "millisecond",
-] as const;
+const fieldUnits = ["year", "month", "day", "hour", "minute", "second", "millisecond"] as const;
 /** Luxon's set() and fromObject() accept either form; Temporal fields are singular. */
 function singularField(name: string): string | null {
   const k = name.toLowerCase();
@@ -289,9 +274,7 @@ const inSafeRange = (field: string, value: number) => {
 // --- zones
 
 /** A zone argument: its text, the zone id when it is known statically, and differences. */
-type Piece =
-  | { text: string; id: string | null; differences: DifferenceId[] }
-  | { none: string };
+type Piece = { text: string; id: string | null; differences: DifferenceId[] } | { none: string };
 
 /** The default zone: the system zone unless the project changes Settings.defaultZone. */
 function defaultZone(facts: Facts): Piece {
@@ -307,8 +290,7 @@ const luxonOffset = /^utc([+-])(\d{1,2})(?::?(\d{2}))?$/i;
 /** A zone argument: the string Temporal takes, or why there is none. */
 function zonePiece(arg: Arg | undefined, ctx: Context): Piece {
   const v = arg?.value;
-  if (arg === undefined || v === undefined || v.kind === "undefined")
-    return defaultZone(ctx.facts);
+  if (arg === undefined || v === undefined || v.kind === "undefined") return defaultZone(ctx.facts);
   if (v.kind === "string") {
     const lower = v.value.toLowerCase();
     if (lower === "default") return defaultZone(ctx.facts);
@@ -349,10 +331,8 @@ function optionsZone(
   ctx: Context,
   allowed: readonly string[] = ["zone"]
 ): Piece {
-  if (arg === undefined || arg.value.kind === "undefined")
-    return defaultZone(ctx.facts);
-  if (arg.value.kind !== "object")
-    return { none: "the options are not known statically" };
+  if (arg === undefined || arg.value.kind === "undefined") return defaultZone(ctx.facts);
+  if (arg.value.kind !== "object") return { none: "the options are not known statically" };
   for (const name of Object.keys(arg.value.props)) {
     if (!allowed.includes(name))
       return {
@@ -368,10 +348,7 @@ function optionsZone(
  * Whether a wall-clock time occurs twice in a zone, decided with Temporal itself. A skipped time
  * moves forward in momentum and in Temporal alike; only a repeated one can resolve differently.
  */
-export function isRepeated(
-  fields: Readonly<Record<string, number>>,
-  zone: string
-): boolean {
+export function isRepeated(fields: Readonly<Record<string, number>>, zone: string): boolean {
   const pdt = temporal().PlainDateTime.from(fields, { overflow: "reject" });
   const earlier = pdt.toZonedDateTime(zone, { disambiguation: "earlier" });
   const later = pdt.toZonedDateTime(zone, { disambiguation: "later" });
@@ -439,12 +416,8 @@ const numberArg = (value: number): Arg => ({
 // --- the catalog
 
 const rules = new Map<string, Rule>();
-const ruleKey = (
-  owner: ClassName,
-  isStatic: boolean,
-  name: string,
-  form: "get" | "call"
-) => `${owner}${isStatic ? "." : "#"}${name}:${form}`;
+const ruleKey = (owner: ClassName, isStatic: boolean, name: string, form: "get" | "call") =>
+  `${owner}${isStatic ? "." : "#"}${name}:${form}`;
 
 function add(
   owner: ClassName,
@@ -463,24 +436,12 @@ function add(
     doc,
   });
 }
-const getter = (
-  owner: ClassName,
-  name: string,
-  doc: string,
-  apply: (ctx: Context) => Outcome
-) => add(owner, false, name, "get", doc, apply);
-const method = (
-  owner: ClassName,
-  name: string,
-  doc: string,
-  apply: (ctx: Context) => Outcome
-) => add(owner, false, name, "call", doc, apply);
-const staticGet = (
-  owner: ClassName,
-  name: string,
-  doc: string,
-  apply: (ctx: Context) => Outcome
-) => add(owner, true, name, "get", doc, apply);
+const getter = (owner: ClassName, name: string, doc: string, apply: (ctx: Context) => Outcome) =>
+  add(owner, false, name, "get", doc, apply);
+const method = (owner: ClassName, name: string, doc: string, apply: (ctx: Context) => Outcome) =>
+  add(owner, false, name, "call", doc, apply);
+const staticGet = (owner: ClassName, name: string, doc: string, apply: (ctx: Context) => Outcome) =>
+  add(owner, true, name, "get", doc, apply);
 const staticCall = (
   owner: ClassName,
   name: string,
@@ -513,9 +474,7 @@ for (const name of [
   "daysInMonth",
   "daysInYear",
 ])
-  getter("DateTime", name, `\`.${name}\` (exact)`, (ctx) =>
-    rewrite(`${ctx.recv}.${name}`)
-  );
+  getter("DateTime", name, `\`.${name}\` (exact)`, (ctx) => rewrite(`${ctx.recv}.${name}`));
 const renamedGetters: Readonly<Record<string, string>> = {
   weekday: "dayOfWeek",
   ordinal: "dayOfYear",
@@ -524,20 +483,15 @@ const renamedGetters: Readonly<Record<string, string>> = {
   isInLeapYear: "inLeapYear",
 };
 for (const [name, native] of Object.entries(renamedGetters))
-  getter("DateTime", name, `\`.${native}\` (exact)`, (ctx) =>
-    rewrite(`${ctx.recv}.${native}`)
-  );
+  getter("DateTime", name, `\`.${native}\` (exact)`, (ctx) => rewrite(`${ctx.recv}.${native}`));
 getter("DateTime", "quarter", "`Math.ceil(x.month / 3)` (exact)", (ctx) =>
   rewrite(`Math.ceil(${ctx.recv}.month / 3)`)
 );
 getter("DateTime", "offset", "`x.offsetNanoseconds / 6e10` (exact)", (ctx) =>
   rewrite(`${ctx.recv}.offsetNanoseconds / 6e10`, [], "expression")
 );
-getter(
-  "DateTime",
-  "zoneName",
-  "`.timeZoneId` (differs: fixed-offset-names)",
-  (ctx) => rewrite(`${ctx.recv}.timeZoneId`, ["fixed-offset-names"])
+getter("DateTime", "zoneName", "`.timeZoneId` (differs: fixed-offset-names)", (ctx) =>
+  rewrite(`${ctx.recv}.timeZoneId`, ["fixed-offset-names"])
 );
 const localeNames: Readonly<Record<string, readonly [string, string]>> = {
   monthLong: ["month", "long"],
@@ -584,36 +538,15 @@ unsupported(
   ],
   "Temporal objects carry no locale; pass it to toLocaleString instead"
 );
+unsupported("DateTime", false, ["isOffsetFixed"], "Temporal has no flag for fixed-offset zones");
+unsupported("DateTime", false, ["isInDST"], "Temporal has no daylight-saving flag");
 unsupported(
   "DateTime",
   false,
-  ["isOffsetFixed"],
-  "Temporal has no flag for fixed-offset zones"
-);
-unsupported(
-  "DateTime",
-  false,
-  ["isInDST"],
-  "Temporal has no daylight-saving flag"
-);
-unsupported(
-  "DateTime",
-  false,
-  [
-    "isWeekend",
-    "localWeekNumber",
-    "localWeekYear",
-    "localWeekday",
-    "weeksInLocalWeekYear",
-  ],
+  ["isWeekend", "localWeekNumber", "localWeekYear", "localWeekday", "weeksInLocalWeekYear"],
   "Temporal has no locale-dependent weeks"
 );
-unsupported(
-  "DateTime",
-  false,
-  ["weeksInWeekYear"],
-  "Temporal has no weeks-in-year property"
-);
+unsupported("DateTime", false, ["weeksInWeekYear"], "Temporal has no weeks-in-year property");
 unsupported(
   "DateTime",
   false,
@@ -633,18 +566,10 @@ for (const name of ["toMillis", "valueOf"])
     noArgs(ctx, () => rewrite(epochOf(ctx.recv, ctx.recvShape)))
   );
 method("DateTime", "toSeconds", "`x.epochMilliseconds / 1000` (exact)", (ctx) =>
-  noArgs(ctx, () =>
-    rewrite(`${epochOf(ctx.recv, ctx.recvShape)} / 1000`, [], "expression")
-  )
+  noArgs(ctx, () => rewrite(`${epochOf(ctx.recv, ctx.recvShape)} / 1000`, [], "expression"))
 );
-method(
-  "DateTime",
-  "toUnixInteger",
-  "`Math.floor(x.epochMilliseconds / 1000)` (exact)",
-  (ctx) =>
-    noArgs(ctx, () =>
-      rewrite(`Math.floor(${epochOf(ctx.recv, ctx.recvShape)} / 1000)`)
-    )
+method("DateTime", "toUnixInteger", "`Math.floor(x.epochMilliseconds / 1000)` (exact)", (ctx) =>
+  noArgs(ctx, () => rewrite(`Math.floor(${epochOf(ctx.recv, ctx.recvShape)} / 1000)`))
 );
 for (const name of ["toJSDate", "toBSON"])
   method("DateTime", name, "`new Date(x.epochMilliseconds)` (exact)", (ctx) =>
@@ -667,9 +592,7 @@ method(
       props.includeOffset?.value.kind === "boolean" &&
       !props.includeOffset.value.value
     )
-      return rewrite(
-        `${ctx.recv}.toPlainTime().toString({ fractionalSecondDigits: 3 })`
-      );
+      return rewrite(`${ctx.recv}.toPlainTime().toString({ fractionalSecondDigits: 3 })`);
     return none("a time with its offset has no single Temporal method");
   }
 );
@@ -693,16 +616,12 @@ export function presets(): Record<string, Readonly<Record<string, string>>> {
     presetCache = {};
     for (const name of Object.getOwnPropertyNames(DateTime))
       if (/^(DATE|TIME|DATETIME)_/.test(name))
-        presetCache[name] = (
-          DateTime as unknown as Record<string, Record<string, string>>
-        )[name];
+        presetCache[name] = (DateTime as unknown as Record<string, Record<string, string>>)[name];
   }
   return presetCache;
 }
 function presetText(name: string, quote: string): string {
-  return objectText(
-    Object.entries(presets()[name]).map(([k, v]) => [k, str(v, quote)] as const)
-  );
+  return objectText(Object.entries(presets()[name]).map(([k, v]) => [k, str(v, quote)] as const));
 }
 method(
   "DateTime",
@@ -713,13 +632,10 @@ method(
     if (ctx.args.length > 2) return none("arguments are not supported");
     let locale = "undefined";
     if (opts !== undefined) {
-      if (opts.value.kind !== "object")
-        return none("the options are not known statically");
+      if (opts.value.kind !== "object") return none("the options are not known statically");
       for (const [name, v] of Object.entries(opts.value.props)) {
-        if (name !== "locale")
-          return none(`the ${name} option has no Temporal counterpart`);
-        if (v.value.kind !== "string")
-          return none("the locale is not known statically");
+        if (name !== "locale") return none(`the ${name} option has no Temporal counterpart`);
+        if (v.value.kind !== "string") return none("the locale is not known statically");
         locale = v.text;
       }
     }
@@ -731,11 +647,7 @@ method(
     if (f === undefined || f.kind === "undefined") {
       formatText = presetText("DATE_SHORT", ctx.quote);
       namesZone = false;
-    } else if (
-      f.kind === "member" &&
-      f.owner === "DateTime" &&
-      f.name in presets()
-    ) {
+    } else if (f.kind === "member" && f.owner === "DateTime" && f.name in presets()) {
       formatText = presetText(f.name, ctx.quote);
       namesZone = "timeZoneName" in presets()[f.name];
     } else if (f.kind === "object") {
@@ -775,14 +687,10 @@ method(
   "`.withTimeZone(zone)` (exact for literal IANA names and UTC)",
   (ctx) => {
     const [zone, opts] = ctx.args;
-    if (ctx.args.length === 0 || ctx.args.length > 2)
-      return none("arguments are not supported");
+    if (ctx.args.length === 0 || ctx.args.length > 2) return none("arguments are not supported");
     if (
       opts !== undefined &&
-      !(
-        opts.value.kind === "object" &&
-        Object.keys(opts.value.props).length === 0
-      )
+      !(opts.value.kind === "object" && Object.keys(opts.value.props).length === 0)
     )
       return none("keepLocalTime has no single Temporal method");
     const piece = zonePiece(zone, ctx);
@@ -813,8 +721,7 @@ for (const [name, native] of [
       )
         return none(opt);
       if (v.kind === "number") {
-        if (!Number.isInteger(v.value))
-          return none("fractional milliseconds would throw");
+        if (!Number.isInteger(v.value)) return none("fractional milliseconds would throw");
         return rewrite(`${ctx.recv}.${native}({ milliseconds: ${arg.text} })`);
       }
       if (v.kind === "dynamic" && v.type === "number")
@@ -826,8 +733,7 @@ for (const [name, native] of [
           "fractional-amounts",
           "repeated-wall-time",
         ]);
-      if (v.kind !== "object")
-        return none("the duration's units are not known statically");
+      if (v.kind !== "object") return none("the duration's units are not known statically");
       const parts: [string, string][] = [];
       const diffs: DifferenceId[] = [];
       let sign = 0;
@@ -837,15 +743,12 @@ for (const [name, native] of [
         if (!timeUnits.has(unit)) diffs.push("repeated-wall-time");
         let text: string;
         if (prop.value.kind === "number") {
-          if (!Number.isInteger(prop.value.value))
-            return none("fractional amounts would throw");
+          if (!Number.isInteger(prop.value.value)) return none("fractional amounts would throw");
           const s = Math.sign(prop.value.value);
           if (s !== 0 && sign !== 0 && s !== sign)
             return none("mixed signs would throw; split it into two calls");
           if (s !== 0) sign = s;
-          text = String(
-            unit === "quarters" ? prop.value.value * 3 : prop.value.value
-          );
+          text = String(unit === "quarters" ? prop.value.value * 3 : prop.value.value);
         } else if (prop.value.kind === "dynamic") {
           diffs.push("fractional-amounts");
           text = unit === "quarters" ? `(${prop.text}) * 3` : prop.text;
@@ -870,11 +773,9 @@ method(
     for (const [name, prop] of Object.entries(arg.value.props)) {
       const field = singularField(name);
       if (field === null) return none(`${name} has no Temporal field`);
-      if (field === "year" || field === "month" || field === "day")
-        diffs.push("overflow");
+      if (field === "year" || field === "month" || field === "day") diffs.push("overflow");
       if (prop.value.kind === "number") {
-        if (!Number.isInteger(prop.value.value))
-          return none(`${name} is not an integer`);
+        if (!Number.isInteger(prop.value.value)) return none(`${name} is not an integer`);
         if (!inSafeRange(field, prop.value.value)) diffs.push("overflow");
       } else if (prop.value.kind === "dynamic") diffs.push("overflow");
       else return none(`${name} is not a number`);
@@ -910,13 +811,9 @@ method(
       case "day":
         return rewrite(`${r}.startOfDay()`, ["repeated-midnight"]);
       case "month":
-        return rewrite(`${r}.with({ day: 1 }).startOfDay()`, [
-          "repeated-midnight",
-        ]);
+        return rewrite(`${r}.with({ day: 1 }).startOfDay()`, ["repeated-midnight"]);
       case "year":
-        return rewrite(`${r}.with({ month: 1, day: 1 }).startOfDay()`, [
-          "repeated-midnight",
-        ]);
+        return rewrite(`${r}.with({ month: 1, day: 1 }).startOfDay()`, ["repeated-midnight"]);
       default:
         return none(
           "weeks, quarters and units not known statically have no single Temporal method"
@@ -942,10 +839,10 @@ method(
           `${r}.add({ ${unit}s: 1 }).round({ smallestUnit: ${str(unit, q)}, roundingMode: ${str("floor", q)} }).subtract({ milliseconds: 1 })`
         );
       case "day":
-        return rewrite(
-          `${r}.add({ days: 1 }).startOfDay().subtract({ milliseconds: 1 })`,
-          ["repeated-midnight", "repeated-wall-time"]
-        );
+        return rewrite(`${r}.add({ days: 1 }).startOfDay().subtract({ milliseconds: 1 })`, [
+          "repeated-midnight",
+          "repeated-wall-time",
+        ]);
       case "month":
         return rewrite(
           `${r}.add({ months: 1 }).with({ day: 1 }).startOfDay().subtract({ milliseconds: 1 })`,
@@ -963,21 +860,12 @@ method(
     }
   }
 );
-method(
-  "DateTime",
-  "equals",
-  "`.equals(other)` (differs: link-name-equality)",
-  (ctx) => {
-    if (ctx.args.length !== 1) return none("arguments are not supported");
-    if (ctx.facts.localeConfigured)
-      return none(
-        "momentum's equals also compares locales, which Temporal objects don't have"
-      );
-    return rewrite(`${ctx.recv}.equals(${ctx.args[0].text})`, [
-      "link-name-equality",
-    ]);
-  }
-);
+method("DateTime", "equals", "`.equals(other)` (differs: link-name-equality)", (ctx) => {
+  if (ctx.args.length !== 1) return none("arguments are not supported");
+  if (ctx.facts.localeConfigured)
+    return none("momentum's equals also compares locales, which Temporal objects don't have");
+  return rewrite(`${ctx.recv}.equals(${ctx.args[0].text})`, ["link-name-equality"]);
+});
 method("DateTime", "get", "the getter of that unit", (ctx) => {
   const [unit] = ctx.args;
   if (ctx.args.length !== 1 || unit.value.kind !== "string")
@@ -990,12 +878,7 @@ method("DateTime", "get", "the getter of that unit", (ctx) => {
 method("DateTime", "toZonedDateTime", "the value itself (exact)", (ctx) =>
   noArgs(ctx, () => rewrite(ctx.recv))
 );
-for (const name of [
-  "toInstant",
-  "toPlainDate",
-  "toPlainDateTime",
-  "toPlainTime",
-])
+for (const name of ["toInstant", "toPlainDate", "toPlainDateTime", "toPlainTime"])
   method("DateTime", name, `\`.${name}()\` (exact)`, (ctx) =>
     noArgs(ctx, () => rewrite(`${ctx.recv}.${name}()`))
   );
@@ -1041,20 +924,10 @@ unsupported(
   "Temporal's since and until balance units and return integers where momentum returns fractions",
   ["call"]
 );
-unsupported(
-  "DateTime",
-  false,
-  ["hasSame"],
-  "Temporal has no unit-wise comparison",
-  ["call"]
-);
-unsupported(
-  "DateTime",
-  false,
-  ["until"],
-  "it returns an Interval, which Temporal does not have",
-  ["call"]
-);
+unsupported("DateTime", false, ["hasSame"], "Temporal has no unit-wise comparison", ["call"]);
+unsupported("DateTime", false, ["until"], "it returns an Interval, which Temporal does not have", [
+  "call",
+]);
 unsupported(
   "DateTime",
   false,
@@ -1126,18 +999,14 @@ staticCall(
   "`Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zone)` (exact for integer literals)",
   (ctx) => {
     const [ms, opts] = ctx.args;
-    if (ms === undefined || ctx.args.length > 2)
-      return none("arguments are not supported");
+    if (ms === undefined || ctx.args.length > 2) return none("arguments are not supported");
     const zone = optionsZone(opts, ctx);
     if ("none" in zone) return none(zone.none);
     const diffs = [...zone.differences];
     // momentum also needs the local time inside Date's range: the outermost day is "invalid" there
     if (!(isInt(ms.value) && Math.abs(ms.value.value) <= 8.64e15 - 864e5))
       diffs.push("invalid-throws");
-    const z = zonedInstant(
-      `Temporal.Instant.fromEpochMilliseconds(${ms.text})`,
-      zone.text
-    );
+    const z = zonedInstant(`Temporal.Instant.fromEpochMilliseconds(${ms.text})`, zone.text);
     return shaped(rewrite(z.text, diffs), z.shape);
   }
 );
@@ -1147,8 +1016,7 @@ staticCall(
   "`Temporal.Instant.fromEpochMilliseconds(seconds * 1000).toZonedDateTimeISO(zone)` (exact for integer literals)",
   (ctx) => {
     const [s, opts] = ctx.args;
-    if (s === undefined || ctx.args.length > 2)
-      return none("arguments are not supported");
+    if (s === undefined || ctx.args.length > 2) return none("arguments are not supported");
     const zone = optionsZone(opts, ctx);
     if ("none" in zone) return none(zone.none);
     const diffs = [...zone.differences];
@@ -1167,18 +1035,11 @@ staticCall(
   "`date.toTemporalInstant().toZonedDateTimeISO(zone)` (differs: invalid-throws)",
   (ctx) => {
     const [date, opts] = ctx.args;
-    if (date === undefined || ctx.args.length > 2)
-      return none("arguments are not supported");
+    if (date === undefined || ctx.args.length > 2) return none("arguments are not supported");
     const zone = optionsZone(opts, ctx);
     if ("none" in zone) return none(zone.none);
-    const z = zonedInstant(
-      `${asReceiver(date.text)}.toTemporalInstant()`,
-      zone.text
-    );
-    return shaped(
-      rewrite(z.text, [...zone.differences, "invalid-throws"]),
-      z.shape
-    );
+    const z = zonedInstant(`${asReceiver(date.text)}.toTemporalInstant()`, zone.text);
+    return shaped(rewrite(z.text, [...zone.differences, "invalid-throws"]), z.shape);
   }
 );
 staticCall(
@@ -1187,17 +1048,12 @@ staticCall(
   "`Temporal.Instant.from(text).toZonedDateTimeISO(zone)` (exact for literal date-times with an offset; other strings differ: iso-grammar, invalid-throws)",
   (ctx) => {
     const [text, opts] = ctx.args;
-    if (text === undefined || ctx.args.length > 2)
-      return none("arguments are not supported");
+    if (text === undefined || ctx.args.length > 2) return none("arguments are not supported");
     const zone = optionsZone(opts, ctx);
     if ("none" in zone) return none(zone.none);
-    if (text.value.kind === "string")
-      return fromIsoLiteral(text.value.value, text.text, zone);
+    if (text.value.kind === "string") return fromIsoLiteral(text.value.value, text.text, zone);
     const z = zonedInstant(`Temporal.Instant.from(${text.text})`, zone.text);
-    return shaped(
-      rewrite(z.text, [...zone.differences, "iso-grammar", "invalid-throws"]),
-      z.shape
-    );
+    return shaped(rewrite(z.text, [...zone.differences, "iso-grammar", "invalid-throws"]), z.shape);
   }
 );
 function fromIsoLiteral(
@@ -1207,8 +1063,7 @@ function fromIsoLiteral(
 ): Outcome {
   const z = zone.id;
   const reference = DateTime.fromISO(value, z ? { zone: z } : {});
-  if (!reference.isValid)
-    return none("momentum rejects this string; Temporal would throw");
+  if (!reference.isValid) return none("momentum rejects this string; Temporal would throw");
   let instant: any;
   try {
     instant = temporal().Instant.from(value);
@@ -1226,14 +1081,10 @@ function fromIsoLiteral(
   try {
     pdt = temporal().PlainDateTime.from(value);
   } catch {
-    return none(
-      "week dates, ordinal dates and reduced formats have no Temporal parser"
-    );
+    return none("week dates, ordinal dates and reduced formats have no Temporal parser");
   }
   const diffs = [...zone.differences];
-  const repeated: DifferenceId = dateOnly
-    ? "repeated-midnight"
-    : "repeated-wall-time";
+  const repeated: DifferenceId = dateOnly ? "repeated-midnight" : "repeated-wall-time";
   if (z === null) diffs.push(repeated);
   else {
     const fields = {
@@ -1262,10 +1113,8 @@ staticCall(
   "`Temporal.ZonedDateTime.from({ ...fields, timeZone })` (exact for literal fields from the year down, in a literal zone where that time occurs once)",
   (ctx) => {
     const [obj, opts] = ctx.args;
-    if (obj === undefined || ctx.args.length > 2)
-      return none("arguments are not supported");
-    if (obj.value.kind !== "object")
-      return none("the fields are not known statically");
+    if (obj === undefined || ctx.args.length > 2) return none("arguments are not supported");
+    if (obj.value.kind !== "object") return none("the fields are not known statically");
     const given = new Map<string, Arg>();
     for (const [name, prop] of Object.entries(obj.value.props)) {
       const field = singularField(name);
@@ -1280,57 +1129,31 @@ staticCall(
         "missing units default to the current date, which Temporal.ZonedDateTime.from does not do"
       );
     const fields = fieldUnits.map(
-      (field, i) =>
-        [field, given.get(field) ?? numberArg(i < 3 ? 1 : 0)] as const
+      (field, i) => [field, given.get(field) ?? numberArg(i < 3 ? 1 : 0)] as const
     );
     return fromFields(fields, optionsZone(opts, ctx), true, ctx.facts);
   }
 );
-staticCall(
-  "DateTime",
-  "fromZonedDateTime",
-  '`zdt.withCalendar("iso8601")` (exact)',
-  (ctx) => {
-    if (ctx.args.length !== 1)
-      return none("options carry a locale, which Temporal objects don't");
-    return rewrite(
-      `${asReceiver(ctx.args[0].text)}.withCalendar(${str("iso8601", ctx.quote)})`
-    );
-  }
-);
-staticCall(
-  "DateTime",
-  "fromInstant",
-  "`instant.toZonedDateTimeISO(zone)` (exact)",
-  (ctx) => {
-    const [instant, opts] = ctx.args;
-    if (instant === undefined || ctx.args.length > 2)
-      return none("arguments are not supported");
-    const zone = optionsZone(opts, ctx);
-    if ("none" in zone) return none(zone.none);
-    const z = zonedInstant(asReceiver(instant.text), zone.text);
-    return shaped(rewrite(z.text, zone.differences), z.shape);
-  }
-);
-staticCall(
-  "DateTime",
-  "isDateTime",
-  "`x instanceof Temporal.ZonedDateTime` (exact)",
-  (ctx) =>
-    ctx.args.length === 1
-      ? rewrite(
-          `${ctx.args[0].text} instanceof Temporal.ZonedDateTime`,
-          [],
-          "expression"
-        )
-      : none("arguments are not supported")
+staticCall("DateTime", "fromZonedDateTime", '`zdt.withCalendar("iso8601")` (exact)', (ctx) => {
+  if (ctx.args.length !== 1) return none("options carry a locale, which Temporal objects don't");
+  return rewrite(`${asReceiver(ctx.args[0].text)}.withCalendar(${str("iso8601", ctx.quote)})`);
+});
+staticCall("DateTime", "fromInstant", "`instant.toZonedDateTimeISO(zone)` (exact)", (ctx) => {
+  const [instant, opts] = ctx.args;
+  if (instant === undefined || ctx.args.length > 2) return none("arguments are not supported");
+  const zone = optionsZone(opts, ctx);
+  if ("none" in zone) return none(zone.none);
+  const z = zonedInstant(asReceiver(instant.text), zone.text);
+  return shaped(rewrite(z.text, zone.differences), z.shape);
+});
+staticCall("DateTime", "isDateTime", "`x instanceof Temporal.ZonedDateTime` (exact)", (ctx) =>
+  ctx.args.length === 1
+    ? rewrite(`${ctx.args[0].text} instanceof Temporal.ZonedDateTime`, [], "expression")
+    : none("arguments are not supported")
 );
 for (const name of Object.keys(presets()))
-  staticGet(
-    "DateTime",
-    name,
-    "the Intl options object it stands for (exact)",
-    (ctx) => rewrite(presetText(name, ctx.quote), [], "expression")
+  staticGet("DateTime", name, "the Intl options object it stands for (exact)", (ctx) =>
+    rewrite(presetText(name, ctx.quote), [], "expression")
   );
 unsupported(
   "DateTime",
@@ -1360,12 +1183,7 @@ unsupported(
   ["max", "min"],
   "Temporal has no min or max; Temporal.ZonedDateTime.compare sorts"
 );
-unsupported(
-  "DateTime",
-  true,
-  ["resetCache"],
-  "Temporal has no caches to reset"
-);
+unsupported("DateTime", true, ["resetCache"], "Temporal has no caches to reset");
 
 // Duration
 const durationFields = [
@@ -1379,16 +1197,8 @@ const durationFields = [
   "milliseconds",
 ];
 for (const name of durationFields)
-  getter("Duration", name, `\`.${name}\` (exact)`, (ctx) =>
-    rewrite(`${ctx.recv}.${name}`)
-  );
-unsupported(
-  "Duration",
-  false,
-  ["quarters"],
-  "Temporal durations have no quarters",
-  ["get"]
-);
+  getter("Duration", name, `\`.${name}\` (exact)`, (ctx) => rewrite(`${ctx.recv}.${name}`));
+unsupported("Duration", false, ["quarters"], "Temporal durations have no quarters", ["get"]);
 staticCall(
   "Duration",
   "fromObject",
@@ -1403,17 +1213,13 @@ staticCall(
     for (const [name, prop] of Object.entries(obj.value.props)) {
       const unit = pluralUnit(name);
       if (unit === null) return none(`${name} is not a duration unit`);
-      if (unit === "quarters")
-        return none("Temporal durations have no quarters");
+      if (unit === "quarters") return none("Temporal durations have no quarters");
       if (prop.value.kind === "number") {
-        if (!Number.isInteger(prop.value.value))
-          return none("fractional amounts would throw");
+        if (!Number.isInteger(prop.value.value)) return none("fractional amounts would throw");
         const s = Math.sign(prop.value.value);
-        if (s !== 0 && sign !== 0 && s !== sign)
-          return none("mixed signs would throw");
+        if (s !== 0 && sign !== 0 && s !== sign) return none("mixed signs would throw");
         if (s !== 0) sign = s;
-      } else if (prop.value.kind === "dynamic")
-        diffs.push("fractional-amounts");
+      } else if (prop.value.kind === "dynamic") diffs.push("fractional-amounts");
       else return none(`${name} is not a number`);
       parts.push([unit, prop.text]);
     }
@@ -1457,24 +1263,15 @@ staticCall(
     return rewrite(`Temporal.Duration.from(${text.text})`);
   }
 );
-staticCall(
-  "Duration",
-  "isDuration",
-  "`x instanceof Temporal.Duration` (exact)",
-  (ctx) =>
-    ctx.args.length === 1
-      ? rewrite(
-          `${ctx.args[0].text} instanceof Temporal.Duration`,
-          [],
-          "expression"
-        )
-      : none("arguments are not supported")
+staticCall("Duration", "isDuration", "`x instanceof Temporal.Duration` (exact)", (ctx) =>
+  ctx.args.length === 1
+    ? rewrite(`${ctx.args[0].text} instanceof Temporal.Duration`, [], "expression")
+    : none("arguments are not supported")
 );
 const calendarUnits = new Set(["years", "quarters", "months", "weeks"]);
 /** Totals are exact when the duration is known to have no years, months or weeks. */
 const totalDifferences = (ctx: Context): DifferenceId[] =>
-  ctx.receiverUnits !== undefined &&
-  ctx.receiverUnits.every((u) => !calendarUnits.has(u))
+  ctx.receiverUnits !== undefined && ctx.receiverUnits.every((u) => !calendarUnits.has(u))
     ? []
     : ["duration-calendar-units"];
 method(
@@ -1486,12 +1283,8 @@ method(
     if (ctx.args.length !== 1 || unit.value.kind !== "string")
       return none("the unit is not known statically");
     const u = pluralUnit(unit.value.value);
-    if (u === null || u === "quarters")
-      return none(`${unit.value.value} is not a Temporal unit`);
-    return rewrite(
-      `${ctx.recv}.total(${str(u.slice(0, -1), ctx.quote)})`,
-      totalDifferences(ctx)
-    );
+    if (u === null || u === "quarters") return none(`${unit.value.value} is not a Temporal unit`);
+    return rewrite(`${ctx.recv}.total(${str(u.slice(0, -1), ctx.quote)})`, totalDifferences(ctx));
   }
 );
 for (const name of ["toMillis", "valueOf"])
@@ -1501,21 +1294,12 @@ for (const name of ["toMillis", "valueOf"])
     '`.total("millisecond")` (exact for durations built from days or smaller units; else differs: duration-calendar-units)',
     (ctx) =>
       noArgs(ctx, () =>
-        rewrite(
-          `${ctx.recv}.total(${str("millisecond", ctx.quote)})`,
-          totalDifferences(ctx)
-        )
+        rewrite(`${ctx.recv}.total(${str("millisecond", ctx.quote)})`, totalDifferences(ctx))
       )
   );
 for (const name of ["toISO", "toString", "toJSON"])
-  method(
-    "Duration",
-    name,
-    "`.toString()` (differs: negative-duration-iso)",
-    (ctx) =>
-      noArgs(ctx, () =>
-        rewrite(`${ctx.recv}.toString()`, ["negative-duration-iso"])
-      )
+  method("Duration", name, "`.toString()` (differs: negative-duration-iso)", (ctx) =>
+    noArgs(ctx, () => rewrite(`${ctx.recv}.toString()`, ["negative-duration-iso"]))
   );
 method("Duration", "negate", "`.negated()` (exact)", (ctx) =>
   noArgs(ctx, () => rewrite(`${ctx.recv}.negated()`))
@@ -1540,15 +1324,7 @@ unsupported(
 unsupported(
   "Duration",
   false,
-  [
-    "shiftTo",
-    "shiftToAll",
-    "normalize",
-    "rescale",
-    "removeZeros",
-    "mapUnits",
-    "set",
-  ],
+  ["shiftTo", "shiftToAll", "normalize", "rescale", "removeZeros", "mapUnits", "set"],
   "Temporal's round and total balance units and need relativeTo for calendar units",
   ["call"]
 );
@@ -1559,13 +1335,7 @@ unsupported(
   "no native formatter writes this output (Intl.DurationFormat formats differently)",
   ["call"]
 );
-unsupported(
-  "Duration",
-  false,
-  ["equals"],
-  "Temporal durations have no equals",
-  ["call"]
-);
+unsupported("Duration", false, ["equals"], "Temporal durations have no equals", ["call"]);
 unsupported(
   "Duration",
   false,
@@ -1619,8 +1389,7 @@ defineDateFnsRules(kit);
 
 /** Classes without native counterparts: every use of them is "none". */
 export const classNotes: Readonly<Partial<Record<ClassName, string>>> = {
-  Interval:
-    "Temporal has no interval type; keep momentum's Interval or store two ZonedDateTimes",
+  Interval: "Temporal has no interval type; keep momentum's Interval or store two ZonedDateTimes",
   Info: "Info's listers wrap Intl; Temporal adds nothing to replace them",
   Settings: "global configuration has no Temporal counterpart",
   Zone: "Temporal time zones are identifier strings, not objects",
@@ -1655,9 +1424,7 @@ export function memberOutcome(
   if (note) return none(note);
   const rule = findRule(owner, isStatic, name, form);
   if (rule) return rule.apply(ctx);
-  return none(
-    `${owner}${isStatic ? "." : "#"}${name} is not in the migration catalog`
-  );
+  return none(`${owner}${isStatic ? "." : "#"}${name} is not in the migration catalog`);
 }
 
 // --- implicit conversions and operators
@@ -1669,12 +1436,9 @@ export function valueOfOutcome(
   quote: '"' | "'",
   shape?: Shape
 ): Outcome {
-  if (owner === "DateTime" || owner === "Dayjs")
-    return rewrite(epochOf(recv, shape));
+  if (owner === "DateTime" || owner === "Dayjs") return rewrite(epochOf(recv, shape));
   if (owner === "Duration")
-    return rewrite(`${recv}.total(${str("millisecond", quote)})`, [
-      "duration-calendar-units",
-    ]);
+    return rewrite(`${recv}.total(${str("millisecond", quote)})`, ["duration-calendar-units"]);
   return none(classNotes[owner] ?? "no native counterpart");
 }
 
@@ -1690,19 +1454,13 @@ export function toStringOutcome(
       `${recv}.toString({ fractionalSecondDigits: 3, timeZoneName: ${str("never", quote)} })`,
       ["iso-format"]
     );
-  if (owner === "Duration")
-    return rewrite(`${recv}.toString()`, ["negative-duration-iso"]);
-  if (owner === "Dayjs")
-    return rewrite(`new Date(${epochOf(recv, shape)}).toUTCString()`);
+  if (owner === "Duration") return rewrite(`${recv}.toString()`, ["negative-duration-iso"]);
+  if (owner === "Dayjs") return rewrite(`new Date(${epochOf(recv, shape)}).toUTCString()`);
   return none(classNotes[owner] ?? "no native counterpart");
 }
 
 /** `a < b` between two DateTimes. */
-export function compareOutcome(
-  left: string,
-  operator: string,
-  right: string
-): Outcome {
+export function compareOutcome(left: string, operator: string, right: string): Outcome {
   return rewrite(
     `Temporal.ZonedDateTime.compare(${left}, ${right}) ${operator} 0`,
     [],

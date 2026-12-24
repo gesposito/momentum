@@ -27,9 +27,7 @@ describe("a system zone the time zone database lacks", () => {
     expect(dt.isValid).toBe(true);
     expect(dt.zoneName).toBe("Etc/Unknown");
     expect(dt.toISO()).toBe("1970-01-01T00:00:00.000+00:00");
-    expect(DateTime.local(2017, 5, 15, 9).toMillis()).toBe(
-      Date.UTC(2017, 4, 15, 9)
-    );
+    expect(DateTime.local(2017, 5, 15, 9).toMillis()).toBe(Date.UTC(2017, 4, 15, 9));
     expect(SystemZone.instance.isValid).toBe(true);
   });
 });

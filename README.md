@@ -133,7 +133,7 @@ tests' imports at the dayjs package's entry points, and `packages/date-fns/scrip
 date-fns.
 
 The code is formatted with `bun fmt`, Bun's Prettier-compatible formatter, with the options in
-the `[fmt]` section of `bunfig.toml`: Prettier's default 80 columns and trailing commas where ES5
+the `[fmt]` section of `bunfig.toml`: 100 columns, and trailing commas where ES5
 allows them, as Luxon's code came with. It leaves out the vendored code, which stays as its
 authors wrote it, the migration tool's fixture projects, which its tests compare byte for byte,
 and Markdown, which is wrapped by hand. `bun fmt --check` fails when a file needs formatting, and

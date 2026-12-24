@@ -33,8 +33,7 @@ updates:
       - dependency-name: "mockdate"
       # the migration tool loads TypeScript 7.0's async API, which 7.1 moves
       - dependency-name: "typescript"
-        update-types:
-          ["version-update:semver-minor", "version-update:semver-major"]
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
     groups:
       minor-and-patch:
         update-types: [minor, patch]

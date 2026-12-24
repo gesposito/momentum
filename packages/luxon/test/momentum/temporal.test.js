@@ -11,9 +11,7 @@ import {
 const T = globalThis.Temporal;
 
 describe("Temporal interop", () => {
-  const zdt = T.ZonedDateTime.from(
-    "2017-05-15T09:12:34.567-04:00[America/New_York]"
-  );
+  const zdt = T.ZonedDateTime.from("2017-05-15T09:12:34.567-04:00[America/New_York]");
 
   test("DateTime.fromZonedDateTime keeps the instant, the zone and the wall clock", () => {
     const dt = DateTime.fromZonedDateTime(zdt);
@@ -72,31 +70,24 @@ describe("Temporal interop", () => {
   test("DateTime.fromZonedDateTime is invalid when the local time is beyond Date's range", () => {
     // the rule Luxon applies to every DateTime, see test/parity/dateRange.test.js
     const edge = T.Instant.fromEpochMilliseconds(8.64e15);
-    expect(
-      DateTime.fromZonedDateTime(edge.toZonedDateTimeISO("UTC")).isValid
-    ).toBe(true);
-    expect(
-      DateTime.fromZonedDateTime(edge.toZonedDateTimeISO("+05:30"))
-        .invalidReason
-    ).toBe("invalid input");
+    expect(DateTime.fromZonedDateTime(edge.toZonedDateTimeISO("UTC")).isValid).toBe(true);
+    expect(DateTime.fromZonedDateTime(edge.toZonedDateTimeISO("+05:30")).invalidReason).toBe(
+      "invalid input"
+    );
   });
 
   test("DateTime.fromInstant uses the default zone unless one is given", () => {
     const instant = T.Instant.fromEpochMilliseconds(1494853954567);
     expect(DateTime.fromInstant(instant).toMillis()).toBe(1494853954567);
     expect(DateTime.fromInstant(instant).zone.type).toBe("system");
-    expect(DateTime.fromInstant(instant, { zone: "Europe/Paris" }).hour).toBe(
-      15
-    );
+    expect(DateTime.fromInstant(instant, { zone: "Europe/Paris" }).hour).toBe(15);
   });
 
   test("DateTime#toZonedDateTime round-trips", () => {
     const dt = DateTime.fromZonedDateTime(zdt);
     expect(dt.toZonedDateTime().toString()).toBe(zdt.toString());
     expect(
-      DateTime.fromISO("2017-05-15T09:12:34.567Z", { zone: "utc" })
-        .toZonedDateTime()
-        .toString()
+      DateTime.fromISO("2017-05-15T09:12:34.567Z", { zone: "utc" }).toZonedDateTime().toString()
     ).toBe("2017-05-15T09:12:34.567+00:00[UTC]");
     expect(
       DateTime.fromISO("2017-05-15T09:12:34.567+02:00", { setZone: true })
@@ -139,24 +130,18 @@ describe("Temporal interop", () => {
 
   test("DateTime#toZonedDateTime represents custom zones by their offset", () => {
     const dt = DateTime.fromMillis(1494853954567).setZone(new CustomZone(30));
-    expect(dt.toZonedDateTime().toString()).toBe(
-      "2017-05-15T13:42:34.567+00:30[+00:30]"
-    );
+    expect(dt.toZonedDateTime().toString()).toBe("2017-05-15T13:42:34.567+00:30[+00:30]");
   });
 
   test("DateTime#toZonedDateTime is null when Temporal has no such time zone", () => {
     // Temporal's offset time zones are whole minutes under a day
-    expect(
-      DateTime.fromMillis(0).setZone(new CustomZone(49.9)).toZonedDateTime()
-    ).toBe(null);
+    expect(DateTime.fromMillis(0).setZone(new CustomZone(49.9)).toZonedDateTime()).toBe(null);
     expect(
       DateTime.fromMillis(0, {
         zone: FixedOffsetZone.instance(90.5),
       }).toZonedDateTime()
     ).toBe(null);
-    expect(DateTime.fromMillis(0, { zone: "UTC+24" }).toZonedDateTime()).toBe(
-      null
-    );
+    expect(DateTime.fromMillis(0, { zone: "UTC+24" }).toZonedDateTime()).toBe(null);
   });
 
   test("DateTime#toInstant, toPlainDateTime, toPlainDate and toPlainTime", () => {
@@ -191,9 +176,7 @@ describe("Temporal-backed zones", () => {
       "2020-01-01T00:00+01:00",
     ]) {
       expect(IANAZone.normalizeZone(iso)).toBe(null);
-      expect(DateTime.now().setZone(iso).invalidReason).toBe(
-        "unsupported zone"
-      );
+      expect(DateTime.now().setZone(iso).invalidReason).toBe("unsupported zone");
     }
   });
 
@@ -209,9 +192,7 @@ describe("Temporal-backed zones", () => {
       { year: 2017, month: 11, day: 5, hour: 1, minute: 30 },
       { zone: "America/New_York" }
     );
-    expect(fall.getPossibleOffsets().map((d) => d.offset)).toEqual([
-      -240, -300,
-    ]);
+    expect(fall.getPossibleOffsets().map((d) => d.offset)).toEqual([-240, -300]);
     const spring = DateTime.fromObject(
       { year: 2017, month: 3, day: 12, hour: 2, minute: 30 },
       { zone: "America/New_York" }

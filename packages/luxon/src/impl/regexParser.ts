@@ -23,15 +23,11 @@ import type Zone from "../zone.js";
 
 export type ParsedValues = Record<string, number | undefined>;
 export type ParseResult = [ParsedValues | null, Zone | null];
-type Extractor = (
-  match: RegExpExecArray,
-  cursor: number
-) => [ParsedValues, Zone | null, number];
+type Extractor = (match: RegExpExecArray, cursor: number) => [ParsedValues, Zone | null, number];
 type FullExtractor = (match: RegExpExecArray) => ParseResult;
 type Pattern = [RegExp, FullExtractor];
 
-const ianaRegex =
-  /[A-Za-z_+-]{1,256}(?::?\/[A-Za-z0-9_+-]{1,256}(?:\/[A-Za-z0-9_+-]{1,256})?)?/;
+const ianaRegex = /[A-Za-z_+-]{1,256}(?::?\/[A-Za-z0-9_+-]{1,256}(?:\/[A-Za-z0-9_+-]{1,256})?)?/;
 
 function combineRegexes(...regexes: RegExp[]): RegExp {
   const full = regexes.reduce((f, r) => f + r.source, "");
@@ -51,10 +47,7 @@ function combineExtractors(...extractors: Extractor[]): FullExtractor {
       .slice(0, 2) as ParseResult;
 }
 
-function parse(
-  s: string | null | undefined,
-  ...patterns: Pattern[]
-): ParseResult {
+function parse(s: string | null | undefined, ...patterns: Pattern[]): ParseResult {
   if (s == null) {
     return [null, null];
   }
@@ -84,42 +77,25 @@ function simpleParse(...keys: string[]): Extractor {
 const offsetRegex = /(?:([Zz])|([+-]\d\d)(?::?(\d\d))?)/;
 const isoExtendedZone = `(?:${offsetRegex.source}?(?:\\[(${ianaRegex.source})\\])?)?`;
 const isoTimeBaseRegex = /(\d\d)(?::?(\d\d)(?::?(\d\d)(?:[.,](\d{1,30}))?)?)?/;
-const isoTimeRegex = /* @__PURE__ */ RegExp(
-  `${isoTimeBaseRegex.source}${isoExtendedZone}`
-);
-const isoTimeExtensionRegex = /* @__PURE__ */ RegExp(
-  `(?:[Tt]${isoTimeRegex.source})?`
-);
+const isoTimeRegex = /* @__PURE__ */ RegExp(`${isoTimeBaseRegex.source}${isoExtendedZone}`);
+const isoTimeExtensionRegex = /* @__PURE__ */ RegExp(`(?:[Tt]${isoTimeRegex.source})?`);
 const isoYmdRegex = /([+-]\d{6}|\d{4})(?:-?(\d\d)(?:-?(\d\d))?)?/;
 const isoWeekRegex = /(\d{4})-?W(\d\d)(?:-?(\d))?/;
 const isoOrdinalRegex = /(\d{4})-?(\d{3})/;
-const extractISOWeekData = /* @__PURE__ */ simpleParse(
-  "weekYear",
-  "weekNumber",
-  "weekday"
-);
+const extractISOWeekData = /* @__PURE__ */ simpleParse("weekYear", "weekNumber", "weekday");
 const extractISOOrdinalData = /* @__PURE__ */ simpleParse("year", "ordinal");
 const sqlYmdRegex = /(\d{4})-(\d\d)-(\d\d)/; // dumbed-down version of the ISO one
 const sqlTimeRegex = /* @__PURE__ */ RegExp(
   `${isoTimeBaseRegex.source} ?(?:${offsetRegex.source}|(${ianaRegex.source}))?`
 );
-const sqlTimeExtensionRegex = /* @__PURE__ */ RegExp(
-  `(?: ${sqlTimeRegex.source})?`
-);
+const sqlTimeExtensionRegex = /* @__PURE__ */ RegExp(`(?: ${sqlTimeRegex.source})?`);
 
-function int(
-  match: RegExpExecArray,
-  pos: number,
-  fallback?: number
-): number | undefined {
+function int(match: RegExpExecArray, pos: number, fallback?: number): number | undefined {
   const m = match[pos];
   return isUndefined(m) ? fallback : parseInteger(m);
 }
 
-function extractISOYmd(
-  match: RegExpExecArray,
-  cursor: number
-): [ParsedValues, null, number] {
+function extractISOYmd(match: RegExpExecArray, cursor: number): [ParsedValues, null, number] {
   const item = {
     year: int(match, cursor),
     month: int(match, cursor + 1, 1),
@@ -129,10 +105,7 @@ function extractISOYmd(
   return [item, null, cursor + 3];
 }
 
-function extractISOTime(
-  match: RegExpExecArray,
-  cursor: number
-): [ParsedValues, null, number] {
+function extractISOTime(match: RegExpExecArray, cursor: number): [ParsedValues, null, number] {
   const item = {
     hours: int(match, cursor, 0),
     minutes: int(match, cursor + 1, 0),
@@ -171,17 +144,8 @@ const isoDuration =
   /^-?P(?:(?:(-?\d{1,20}(?:\.\d{1,20})?)Y)?(?:(-?\d{1,20}(?:\.\d{1,20})?)M)?(?:(-?\d{1,20}(?:\.\d{1,20})?)W)?(?:(-?\d{1,20}(?:\.\d{1,20})?)D)?(?:T(?:(-?\d{1,20}(?:\.\d{1,20})?)H)?(?:(-?\d{1,20}(?:\.\d{1,20})?)M)?(?:(-?\d{1,20})(?:[.,](-?\d{1,20}))?S)?)?)$/;
 
 function extractISODuration(match: RegExpExecArray): ParseResult {
-  const [
-    s,
-    yearStr,
-    monthStr,
-    weekStr,
-    dayStr,
-    hourStr,
-    minuteStr,
-    secondStr,
-    millisecondsStr,
-  ] = match;
+  const [s, yearStr, monthStr, weekStr, dayStr, hourStr, minuteStr, secondStr, millisecondsStr] =
+    match;
 
   const hasNegativePrefix = s[0] === "-";
   const negativeSeconds = !!secondStr && secondStr[0] === "-";
@@ -270,15 +234,7 @@ function extractRFC2822(match: RegExpExecArray): ParseResult {
       offHourStr,
       offMinuteStr,
     ] = match,
-    result = fromStrings(
-      weekdayStr,
-      yearStr,
-      monthStr,
-      dayStr,
-      hourStr,
-      minuteStr,
-      secondStr
-    );
+    result = fromStrings(weekdayStr, yearStr, monthStr, dayStr, hourStr, minuteStr, secondStr);
 
   let offset;
   if (obsOffset) {
@@ -310,48 +266,14 @@ const rfc1123 =
     /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ( \d|\d\d) (\d\d):(\d\d):(\d\d) (\d{4})$/;
 
 function extractRFC1123Or850(match: RegExpExecArray): ParseResult {
-  const [
-      ,
-      weekdayStr,
-      dayStr,
-      monthStr,
-      yearStr,
-      hourStr,
-      minuteStr,
-      secondStr,
-    ] = match,
-    result = fromStrings(
-      weekdayStr,
-      yearStr,
-      monthStr,
-      dayStr,
-      hourStr,
-      minuteStr,
-      secondStr
-    );
+  const [, weekdayStr, dayStr, monthStr, yearStr, hourStr, minuteStr, secondStr] = match,
+    result = fromStrings(weekdayStr, yearStr, monthStr, dayStr, hourStr, minuteStr, secondStr);
   return [result, FixedOffsetZone.utcInstance];
 }
 
 function extractASCII(match: RegExpExecArray): ParseResult {
-  const [
-      ,
-      weekdayStr,
-      monthStr,
-      dayStr,
-      hourStr,
-      minuteStr,
-      secondStr,
-      yearStr,
-    ] = match,
-    result = fromStrings(
-      weekdayStr,
-      yearStr,
-      monthStr,
-      dayStr,
-      hourStr,
-      minuteStr,
-      secondStr
-    );
+  const [, weekdayStr, monthStr, dayStr, hourStr, minuteStr, secondStr, yearStr] = match,
+    result = fromStrings(weekdayStr, yearStr, monthStr, dayStr, hourStr, minuteStr, secondStr);
   return [result, FixedOffsetZone.utcInstance];
 }
 
@@ -411,8 +333,7 @@ export function parseISODate(s: string): ParseResult {
 
 // Note: Do not optimize the outer non-capturing group, it is necessary, because the
 // regex is combined with other regexes and contains |
-const partialIsoIntervalEndDate =
-  /(?:(?:(\d\d)-)?(\d\d)?|(?:W(\d\d)-)?(\d)|(\d{3}))/;
+const partialIsoIntervalEndDate = /(?:(?:(\d\d)-)?(\d\d)?|(?:W(\d\d)-)?(\d)|(\d{3}))/;
 const isoIntervalEndDateTime = /* @__PURE__ */ combineRegexes(
   partialIsoIntervalEndDate,
   isoTimeExtensionRegex

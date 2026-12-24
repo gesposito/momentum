@@ -6,21 +6,13 @@
 // disambiguation, so setter-like rewrites use `with(fields, { offset: "ignore" })`.
 // Exactness is checked against Day.js itself by packages/migrate/test/migrateDayjs.test.js.
 
-import type {
-  Arg,
-  ClassName,
-  Context,
-  Outcome,
-  RuleKit,
-  Shape,
-} from "./rules.js";
+import type { Arg, ClassName, Context, Outcome, RuleKit, Shape } from "./rules.js";
 import type { DifferenceId } from "./differences.js";
 
 // Day.js's own parsing pattern for strings without an offset (src/constant.js)
 const dayjsParse =
   /^(\d{4})[-/]?(\d{1,2})?[-/]?(\d{0,2})[Tt\s]*(\d{1,2})?:?(\d{1,2})?:?(\d{1,2})?[.:]?(\d+)?$/;
-const isoWallClock =
-  /^\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)?$/;
+const isoWallClock = /^\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)?$/;
 const isoInstant =
   /^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:[Zz]|[+-]\d{2}:\d{2})$/;
 
@@ -45,9 +37,7 @@ export function dayjsUnit(arg: Arg | undefined): string | null {
 }
 
 /** The Temporal field a Day.js getter or setter unit reads, and how its value differs. */
-const fields: Readonly<
-  Record<string, { field: string; get: (r: string) => string }>
-> = {
+const fields: Readonly<Record<string, { field: string; get: (r: string) => string }>> = {
   year: { field: "year", get: (r) => `${r}.year` },
   month: { field: "month", get: (r) => `${r}.month - 1` },
   date: { field: "day", get: (r) => `${r}.day` },
@@ -74,34 +64,19 @@ const timeSteps: Readonly<Record<string, [string, number]>> = {
 };
 
 export function defineDayjsRules(kit: RuleKit) {
-  const {
-    unsupported,
-    rewrite,
-    none,
-    str,
-    temporal,
-    shaped,
-    zonedInstant,
-    roundedNow,
-  } = kit;
+  const { unsupported, rewrite, none, str, temporal, shaped, zonedInstant, roundedNow } = kit;
   const { epochOf, inZone } = kit;
   const owner: ClassName = "Dayjs";
 
   /** What plugins extended in the project change in the rewrite of `name`. */
   function plugins(ctx: Context, name: string): Outcome | DifferenceId[] {
-    const has = (plugin: string) =>
-      ctx.facts.settings.has(`dayjs:plugin:${plugin}`);
-    if (has("badMutable"))
-      return none("the badMutable plugin makes Day.js values mutable");
-    if (
-      has("preParsePostFormat") &&
-      ["()", "utc", "tz", "format"].includes(name)
-    )
+    const has = (plugin: string) => ctx.facts.settings.has(`dayjs:plugin:${plugin}`);
+    if (has("badMutable")) return none("the badMutable plugin makes Day.js values mutable");
+    if (has("preParsePostFormat") && ["()", "utc", "tz", "format"].includes(name))
       return none(
         "the preParsePostFormat plugin runs strings through the locale's preparse and postformat"
       );
-    return has("?") ||
-      (has("devHelper") && ["()", "utc", "unix", "diff"].includes(name))
+    return has("?") || (has("devHelper") && ["()", "utc", "unix", "diff"].includes(name))
       ? ["dayjs-plugins"]
       : [];
   }
@@ -113,11 +88,7 @@ export function defineDayjsRules(kit: RuleKit) {
       if (!Array.isArray(found)) return found;
       const outcome = apply(ctx);
       return outcome.kind === "rewrite" && found.length > 0
-        ? rewrite(
-            outcome.text,
-            [...outcome.differences, ...found],
-            outcome.precedence
-          )
+        ? rewrite(outcome.text, [...outcome.differences, ...found], outcome.precedence)
         : outcome;
     };
   const method: RuleKit["method"] = (o, name, doc, apply) =>
@@ -162,9 +133,7 @@ export function defineDayjsRules(kit: RuleKit) {
   function sameInstant(text: string): boolean {
     if (!isoInstant.test(text)) return false;
     try {
-      return (
-        temporal().Instant.from(text).epochMilliseconds === Date.parse(text)
-      );
+      return temporal().Instant.from(text).epochMilliseconds === Date.parse(text);
     } catch {
       return false;
     }
@@ -175,27 +144,20 @@ export function defineDayjsRules(kit: RuleKit) {
     const q = ctx.quote;
     const [input, ...rest] = ctx.args;
     if (rest.length > 0)
-      return none(
-        "parsing with a format, locale or strict mode has no Temporal counterpart"
-      );
+      return none("parsing with a format, locale or strict mode has no Temporal counterpart");
     if (input === undefined || input.value.kind === "undefined") {
       const now = roundedNow(q, zone);
       return shaped(rewrite(now.text), now.shape);
     }
     const v = input.value;
     const fromMillis = (ms: string, differences: DifferenceId[] = []) => {
-      const z = zonedInstant(
-        `Temporal.Instant.fromEpochMilliseconds(${ms})`,
-        zone
-      );
+      const z = zonedInstant(`Temporal.Instant.fromEpochMilliseconds(${ms})`, zone);
       return shaped(rewrite(z.text, differences), z.shape);
     };
     if (v.kind === "number")
       return Number.isFinite(v.value) && Math.abs(v.value) <= 8.64e15
         ? fromMillis(String(Math.trunc(v.value)))
-        : none(
-            "Day.js makes an invalid date from this number; Temporal throws"
-          );
+        : none("Day.js makes an invalid date from this number; Temporal throws");
     if (v.kind === "dynamic" && v.type === "number")
       return fromMillis(input.text, ["fractional-amounts", "invalid-throws"]);
     if (v.kind === "dynamic" && v.type === "date")
@@ -203,11 +165,7 @@ export function defineDayjsRules(kit: RuleKit) {
     if (v.kind === "dynamic" && v.type === "Dayjs") {
       if (!utc)
         return shaped(
-          rewrite(
-            input.text,
-            [],
-            /^[\w$.]+(\(\))?$/.test(input.text) ? "member" : "expression"
-          ),
+          rewrite(input.text, [], /^[\w$.]+(\(\))?$/.test(input.text) ? "member" : "expression"),
           input.shape
         );
       const z = inZone(input.text, input.shape, zone);
@@ -219,12 +177,8 @@ export function defineDayjsRules(kit: RuleKit) {
         return shaped(rewrite(z.text), z.shape);
       }
       if (sameWallClock(v.value))
-        return rewrite(
-          `Temporal.PlainDateTime.from(${input.text}).toZonedDateTime(${zone})`
-        );
-      return none(
-        "Day.js reads this string with Date's rules; Temporal only reads ISO 8601"
-      );
+        return rewrite(`Temporal.PlainDateTime.from(${input.text}).toZonedDateTime(${zone})`);
+      return none("Day.js reads this string with Date's rules; Temporal only reads ISO 8601");
     }
     if (v.kind === "dynamic" && v.type === "string")
       return none(
@@ -239,11 +193,8 @@ export function defineDayjsRules(kit: RuleKit) {
     "`Temporal.Now.zonedDateTimeISO()` for now, `Temporal.Instant.fromEpochMilliseconds(ms)`, `Temporal.PlainDateTime.from(isoString)` or `Temporal.Instant.from(isoString)`, in the system zone (exact for ISO literals; numbers and Dates differ: fractional-amounts, invalid-throws)",
     (ctx) => factory(ctx, "Temporal.Now.timeZoneId()", false)
   );
-  staticCall(
-    owner,
-    "utc",
-    'the same as `dayjs(...)` in `"UTC"` (utc plugin)',
-    (ctx) => factory(ctx, str("UTC", ctx.quote), true)
+  staticCall(owner, "utc", 'the same as `dayjs(...)` in `"UTC"` (utc plugin)', (ctx) =>
+    factory(ctx, str("UTC", ctx.quote), true)
   );
   staticCall(
     owner,
@@ -251,55 +202,33 @@ export function defineDayjsRules(kit: RuleKit) {
     "`Temporal.Instant.fromEpochMilliseconds(s * 1000)` in the system zone",
     (ctx) => {
       const [s] = ctx.args;
-      if (ctx.args.length !== 1 || s === undefined)
-        return none("unix() takes one argument");
+      if (ctx.args.length !== 1 || s === undefined) return none("unix() takes one argument");
       const zone = "Temporal.Now.timeZoneId()";
       const fromMillis = (ms: string, differences: DifferenceId[] = []) => {
-        const z = zonedInstant(
-          `Temporal.Instant.fromEpochMilliseconds(${ms})`,
-          zone
-        );
+        const z = zonedInstant(`Temporal.Instant.fromEpochMilliseconds(${ms})`, zone);
         return shaped(rewrite(z.text, differences), z.shape);
       };
       if (s.value.kind === "number")
-        return Number.isFinite(s.value.value) &&
-          Math.abs(s.value.value) <= 8.64e12
+        return Number.isFinite(s.value.value) && Math.abs(s.value.value) <= 8.64e12
           ? fromMillis(String(Math.trunc(s.value.value * 1000)))
-          : none(
-              "Day.js makes an invalid date from this number; Temporal throws"
-            );
+          : none("Day.js makes an invalid date from this number; Temporal throws");
       if (s.value.kind === "dynamic" && s.value.type === "number")
-        return fromMillis(`${s.text} * 1000`, [
-          "fractional-amounts",
-          "invalid-throws",
-        ]);
+        return fromMillis(`${s.text} * 1000`, ["fractional-amounts", "invalid-throws"]);
       return none("unix() takes a number");
     }
   );
-  staticCall(
-    owner,
-    "isDayjs",
-    "`x instanceof Temporal.ZonedDateTime`",
-    (ctx) => {
-      const [x] = ctx.args;
-      if (ctx.args.length !== 1 || x === undefined)
-        return none("isDayjs() takes one argument");
-      // Day.js also recognizes objects marked $isDayjsObject, from another copy of Day.js
-      const known =
-        x.value.kind === "dynamic"
-          ? ["Dayjs", "number", "string", "date"].includes(x.value.type)
-          : x.value.kind !== "object" && x.value.kind !== "member";
-      return known
-        ? rewrite(
-            `${x.text} instanceof Temporal.ZonedDateTime`,
-            [],
-            "expression"
-          )
-        : none(
-            "Day.js also accepts objects marked $isDayjsObject, from another copy of Day.js"
-          );
-    }
-  );
+  staticCall(owner, "isDayjs", "`x instanceof Temporal.ZonedDateTime`", (ctx) => {
+    const [x] = ctx.args;
+    if (ctx.args.length !== 1 || x === undefined) return none("isDayjs() takes one argument");
+    // Day.js also recognizes objects marked $isDayjsObject, from another copy of Day.js
+    const known =
+      x.value.kind === "dynamic"
+        ? ["Dayjs", "number", "string", "date"].includes(x.value.type)
+        : x.value.kind !== "object" && x.value.kind !== "member";
+    return known
+      ? rewrite(`${x.text} instanceof Temporal.ZonedDateTime`, [], "expression")
+      : none("Day.js also accepts objects marked $isDayjsObject, from another copy of Day.js");
+  });
   staticCall(
     owner,
     "extend",
@@ -312,8 +241,7 @@ export function defineDayjsRules(kit: RuleKit) {
     "`Temporal.PlainDateTime.from(isoString).toZonedDateTime(zone)` or `Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zone)` (timezone plugin; a repeated or skipped wall-clock time differs: dayjs-tz-parse)",
     (ctx) => {
       const [input, zone, ...rest] = ctx.args;
-      if (rest.length > 0)
-        return none("parsing with a format has no Temporal counterpart");
+      if (rest.length > 0) return none("parsing with a format has no Temporal counterpart");
       if (zone === undefined)
         return none(
           ctx.facts.settings.has("dayjs.tz.setDefault")
@@ -328,38 +256,24 @@ export function defineDayjsRules(kit: RuleKit) {
       const v = input?.value;
       if (v === undefined) return none("dayjs.tz() needs a date");
       const fromMillis = (ms: string, differences: DifferenceId[]) => {
-        const z = zonedInstant(
-          `Temporal.Instant.fromEpochMilliseconds(${ms})`,
-          zone.text
-        );
+        const z = zonedInstant(`Temporal.Instant.fromEpochMilliseconds(${ms})`, zone.text);
         return shaped(rewrite(z.text, differences), z.shape);
       };
       if (v.kind === "number")
         return Number.isInteger(v.value) && Math.abs(v.value) <= 8.64e15
           ? fromMillis(input!.text, ["dayjs-tz"])
-          : none(
-              "Day.js makes an invalid date from this number; Temporal throws"
-            );
+          : none("Day.js makes an invalid date from this number; Temporal throws");
       if (v.kind === "dynamic" && v.type === "number")
-        return fromMillis(input!.text, [
-          "fractional-amounts",
-          "invalid-throws",
-          "dayjs-tz",
-        ]);
+        return fromMillis(input!.text, ["fractional-amounts", "invalid-throws", "dayjs-tz"]);
       if (v.kind === "dynamic" && v.type === "Dayjs") {
         const z = inZone(input!.text, input!.shape, zone.text);
         return shaped(rewrite(z.text, ["dayjs-tz"]), z.shape);
       }
       if (v.kind === "dynamic" && v.type === "date")
-        return fromMillis(`${input!.text}.getTime()`, [
-          "invalid-throws",
-          "dayjs-tz",
-        ]);
+        return fromMillis(`${input!.text}.getTime()`, ["invalid-throws", "dayjs-tz"]);
       if (v.kind === "string") {
         if (!sameWallClock(v.value))
-          return none(
-            "Day.js reads this string with Date's rules; Temporal only reads ISO 8601"
-          );
+          return none("Day.js reads this string with Date's rules; Temporal only reads ISO 8601");
         // exact unless the wall-clock time is repeated in the zone: Day.js picks the occurrence by
         // the zone's offset when the code runs, Temporal the earlier one (skipped times move
         // forward in both)
@@ -410,14 +324,9 @@ export function defineDayjsRules(kit: RuleKit) {
 
   // --- getters and setters
 
-  function getOrSet(
-    ctx: Context,
-    unit: string,
-    value: Arg | undefined
-  ): Outcome {
+  function getOrSet(ctx: Context, unit: string, value: Arg | undefined): Outcome {
     const f = fields[unit];
-    if (f === undefined)
-      return none(`${unit || "this unit"} is not a Day.js field`);
+    if (f === undefined) return none(`${unit || "this unit"} is not a Day.js field`);
     if (value === undefined)
       return rewrite(
         f.get(ctx.recv),
@@ -426,47 +335,27 @@ export function defineDayjsRules(kit: RuleKit) {
       );
     const v = value.value;
     if (unit === "day")
-      return none(
-        "setting the weekday needs the current one; Temporal has no single method"
-      );
+      return none("setting the weekday needs the current one; Temporal has no single method");
     const literal = v.kind === "number" && Number.isInteger(v.value);
     if (!literal && !(v.kind === "dynamic" && v.type === "number"))
       return none("the value must be a number");
     const range = setterRange[unit];
     const inRange =
-      literal &&
-      (range === undefined || (v.value >= range[0] && v.value <= range[1]));
+      literal && (range === undefined || (v.value >= range[0] && v.value <= range[1]));
     const valueText =
-      unit === "month"
-        ? literal
-          ? String(v.value + 1)
-          : `${value.text} + 1`
-        : value.text;
+      unit === "month" ? (literal ? String(v.value + 1) : `${value.text} + 1`) : value.text;
     const differences: DifferenceId[] = [...zoned(ctx)];
-    if (unit === "year" || unit === "month")
-      differences.push("dayjs-dst-steps");
+    if (unit === "year" || unit === "month") differences.push("dayjs-dst-steps");
     if (!inRange) differences.push("overflow");
     if (!literal) differences.push("fractional-amounts");
     return rewrite(withFields(ctx, `${f.field}: ${valueText}`), differences);
   }
-  for (const unit of [
-    "year",
-    "month",
-    "date",
-    "day",
-    "hour",
-    "minute",
-    "second",
-    "millisecond",
-  ])
+  for (const unit of ["year", "month", "date", "day", "hour", "minute", "second", "millisecond"])
     method(
       owner,
       unit,
       `\`.${fields[unit]!.field}\`${unit === "month" ? " - 1" : unit === "day" ? " % 7" : ""} (exact); with a value, \`.with({ ${fields[unit]!.field} }, { offset: "ignore" })\` (exact in range; differs: overflow)`,
-      (ctx) =>
-        ctx.args.length > 1
-          ? none("too many arguments")
-          : getOrSet(ctx, unit, ctx.args[0])
+      (ctx) => (ctx.args.length > 1 ? none("too many arguments") : getOrSet(ctx, unit, ctx.args[0]))
     );
   method(owner, "get", "the getter of that unit", (ctx) => {
     const unit = dayjsUnit(ctx.args[0]);
@@ -485,14 +374,8 @@ export function defineDayjsRules(kit: RuleKit) {
       ? rewrite(`${ctx.recv}.daysInMonth`)
       : none("daysInMonth() takes no arguments")
   );
-  method(
-    owner,
-    "clone",
-    "the value itself: Temporal objects are immutable (exact)",
-    (ctx) =>
-      ctx.args.length === 0
-        ? rewrite(ctx.recv)
-        : none("clone() takes no arguments")
+  method(owner, "clone", "the value itself: Temporal objects are immutable (exact)", (ctx) =>
+    ctx.args.length === 0 ? rewrite(ctx.recv) : none("clone() takes no arguments")
   );
 
   // --- arithmetic
@@ -524,18 +407,10 @@ export function defineDayjsRules(kit: RuleKit) {
       if (literal) {
         const total = v.value * ms;
         if (Number.isInteger(v.value))
-          return rewrite(
-            `${ctx.recv}.${verb}({ ${plural}: ${v.value} })`,
-            differences
-          );
+          return rewrite(`${ctx.recv}.${verb}({ ${plural}: ${v.value} })`, differences);
         if (Number.isInteger(total))
-          return rewrite(
-            `${ctx.recv}.${verb}({ milliseconds: ${total} })`,
-            differences
-          );
-        return none(
-          "a fractional amount of milliseconds is truncated by Day.js"
-        );
+          return rewrite(`${ctx.recv}.${verb}({ milliseconds: ${total} })`, differences);
+        return none("a fractional amount of milliseconds is truncated by Day.js");
       }
       return rewrite(`${ctx.recv}.${verb}({ ${plural}: ${amount.text} })`, [
         ...differences,
@@ -576,17 +451,11 @@ export function defineDayjsRules(kit: RuleKit) {
       ...(literal ? [] : (["fractional-amounts"] as const)),
     ]);
   }
-  method(
-    owner,
-    "add",
-    "`.add({ [unit]s: amount })` (exact for integer amounts)",
-    (ctx) => shift(ctx, 1)
+  method(owner, "add", "`.add({ [unit]s: amount })` (exact for integer amounts)", (ctx) =>
+    shift(ctx, 1)
   );
-  method(
-    owner,
-    "subtract",
-    "`.subtract({ [unit]s: amount })` (exact for integer amounts)",
-    (ctx) => shift(ctx, -1)
+  method(owner, "subtract", "`.subtract({ [unit]s: amount })` (exact for integer amounts)", (ctx) =>
+    shift(ctx, -1)
   );
 
   function startOrEnd(ctx: Context, start: boolean): Outcome {
@@ -668,8 +537,7 @@ export function defineDayjsRules(kit: RuleKit) {
   /** The Day.js value a comparison or diff measures from: the argument, or now. */
   function other(ctx: Context): { text: string; shape?: Shape } | null {
     const [that] = ctx.args;
-    if (that === undefined || that.value.kind === "undefined")
-      return roundedNow(ctx.quote);
+    if (that === undefined || that.value.kind === "undefined") return roundedNow(ctx.quote);
     return that.value.kind === "dynamic" && that.value.type === "Dayjs"
       ? { text: that.text, shape: that.shape }
       : null;
@@ -686,8 +554,7 @@ export function defineDayjsRules(kit: RuleKit) {
       (ctx) => {
         if (ctx.args.length > 2) return none("too many arguments");
         const t = other(ctx);
-        if (t === null)
-          return none("compares with a value that is not a Day.js object");
+        if (t === null) return none("compares with a value that is not a Day.js object");
         const unit = dayjsUnit(ctx.args[1]);
         if (unit === null) return none("the unit is not known statically");
         if (unit === "" || unit === "millisecond")
@@ -700,10 +567,7 @@ export function defineDayjsRules(kit: RuleKit) {
           return none(
             "comparing within a unit needs both ends of it; Temporal has no unit-wise comparison"
           );
-        const bound = startOrEnd(
-          { ...ctx, args: [ctx.args[1]!] },
-          name === "isAfter"
-        );
+        const bound = startOrEnd({ ...ctx, args: [ctx.args[1]!] }, name === "isAfter");
         if (bound.kind !== "rewrite") return bound;
         return name === "isBefore"
           ? rewrite(
@@ -726,26 +590,16 @@ export function defineDayjsRules(kit: RuleKit) {
     (ctx) => {
       if (ctx.args.length > 3) return none("too many arguments");
       const t = other(ctx);
-      if (t === null)
-        return none("measures from a value that is not a Day.js object");
+      if (t === null) return none("measures from a value that is not a Day.js object");
       const unit = dayjsUnit(ctx.args[1]);
       if (unit === null) return none("the unit is not known statically");
       const float = ctx.args[2];
-      const isFloat =
-        float !== undefined &&
-        float.value.kind === "boolean" &&
-        float.value.value;
-      if (
-        float !== undefined &&
-        float.value.kind !== "boolean" &&
-        float.value.kind !== "undefined"
-      )
+      const isFloat = float !== undefined && float.value.kind === "boolean" && float.value.value;
+      if (float !== undefined && float.value.kind !== "boolean" && float.value.kind !== "undefined")
         return none("whether the result is fractional is not known statically");
       const step = unit === "" ? 1 : timeSteps[unit]?.[1];
       if (step === undefined)
-        return none(
-          "days, weeks, months and years are counted with Day.js's own rules"
-        );
+        return none("days, weeks, months and years are counted with Day.js's own rules");
       const delta = `${epochOf(ctx.recv, ctx.recvShape)} - ${epochOf(t.text, t.shape)}`;
       if (step === 1) return rewrite(delta, [], "expression");
       const ratio = `(${delta}) / ${step}`;
@@ -764,44 +618,26 @@ export function defineDayjsRules(kit: RuleKit) {
       ? rewrite(epochOf(ctx.recv, ctx.recvShape))
       : none("valueOf() takes no arguments")
   );
-  method(
-    owner,
-    "unix",
-    "`Math.floor(x.epochMilliseconds / 1000)` (exact)",
-    (ctx) =>
-      ctx.args.length === 0
-        ? rewrite(`Math.floor(${epochOf(ctx.recv, ctx.recvShape)} / 1000)`)
-        : none("unix() takes no arguments")
+  method(owner, "unix", "`Math.floor(x.epochMilliseconds / 1000)` (exact)", (ctx) =>
+    ctx.args.length === 0
+      ? rewrite(`Math.floor(${epochOf(ctx.recv, ctx.recvShape)} / 1000)`)
+      : none("unix() takes no arguments")
   );
   method(owner, "toDate", "`new Date(x.epochMilliseconds)` (exact)", (ctx) =>
     ctx.args.length === 0
-      ? rewrite(
-          `new Date(${epochOf(ctx.recv, ctx.recvShape)})`,
-          [],
-          "expression"
-        )
+      ? rewrite(`new Date(${epochOf(ctx.recv, ctx.recvShape)})`, [], "expression")
       : none("toDate() takes no arguments")
   );
   for (const name of ["toISOString", "toJSON"])
-    method(
-      owner,
-      name,
-      "`x.toInstant().toString({ fractionalSecondDigits: 3 })` (exact)",
-      (ctx) =>
-        ctx.args.length === 0
-          ? rewrite(
-              `${ctx.recv}.toInstant().toString({ fractionalSecondDigits: 3 })`
-            )
-          : none(`${name}() takes no arguments`)
-    );
-  method(
-    owner,
-    "toString",
-    "`new Date(x.epochMilliseconds).toUTCString()` (exact)",
-    (ctx) =>
+    method(owner, name, "`x.toInstant().toString({ fractionalSecondDigits: 3 })` (exact)", (ctx) =>
       ctx.args.length === 0
-        ? rewrite(`new Date(${epochOf(ctx.recv, ctx.recvShape)}).toUTCString()`)
-        : none("toString() takes no arguments")
+        ? rewrite(`${ctx.recv}.toInstant().toString({ fractionalSecondDigits: 3 })`)
+        : none(`${name}() takes no arguments`)
+    );
+  method(owner, "toString", "`new Date(x.epochMilliseconds).toUTCString()` (exact)", (ctx) =>
+    ctx.args.length === 0
+      ? rewrite(`new Date(${epochOf(ctx.recv, ctx.recvShape)}).toUTCString()`)
+      : none("toString() takes no arguments")
   );
   method(
     owner,
@@ -809,14 +645,8 @@ export function defineDayjsRules(kit: RuleKit) {
     "`.offsetNanoseconds / 6e10` (differs: dayjs-offsets); with a value: none",
     (ctx) =>
       ctx.args.length === 0
-        ? rewrite(
-            `${ctx.recv}.offsetNanoseconds / 6e10`,
-            ["dayjs-offsets"],
-            "expression"
-          )
-        : none(
-            "fixed UTC offsets are zones in Temporal: use withTimeZone with an offset string"
-          )
+        ? rewrite(`${ctx.recv}.offsetNanoseconds / 6e10`, ["dayjs-offsets"], "expression")
+        : none("fixed UTC offsets are zones in Temporal: use withTimeZone with an offset string")
   );
   method(
     owner,
@@ -834,13 +664,10 @@ export function defineDayjsRules(kit: RuleKit) {
           [
             ...extended,
             "dayjs-offsets",
-            ...(ctx.facts.settings.has("dayjs:utc")
-              ? (["iso-format"] as const)
-              : []),
+            ...(ctx.facts.settings.has("dayjs:utc") ? (["iso-format"] as const) : []),
           ]
         );
-      if (pattern.value.kind !== "string")
-        return none("the pattern is not known statically");
+      if (pattern.value.kind !== "string") return none("the pattern is not known statically");
       const fixed: Record<string, string> = {
         "YYYY-MM-DD": `${r}.toPlainDate().toString()`,
         "YYYY-MM-DDTHH:mm:ss": `${r}.toPlainDateTime().toString({ smallestUnit: ${str("second", q)} })`,
@@ -859,21 +686,14 @@ export function defineDayjsRules(kit: RuleKit) {
         return none(
           "Temporal has no token-based formatter; use toLocaleString or Intl.DateTimeFormat"
         );
-      return rewrite(
-        text,
-        pattern.value.value.startsWith("HH") ? zoned(ctx) : extended
-      );
+      return rewrite(text, pattern.value.value.startsWith("HH") ? zoned(ctx) : extended);
     }
   );
 
   // --- plugins: utc and timezone
 
   /** The receiver in another zone. */
-  function moved(
-    ctx: Context,
-    zone: string,
-    differences: DifferenceId[] = []
-  ): Outcome {
+  function moved(ctx: Context, zone: string, differences: DifferenceId[] = []): Outcome {
     const z = inZone(ctx.recv, ctx.recvShape, zone);
     return shaped(rewrite(z.text, differences), z.shape);
   }
@@ -883,14 +703,10 @@ export function defineDayjsRules(kit: RuleKit) {
       ? moved(ctx, str("UTC", ctx.quote))
       : none("keeping the local time has no single Temporal method")
   );
-  method(
-    owner,
-    "local",
-    "`.withTimeZone(Temporal.Now.timeZoneId())` (utc plugin)",
-    (ctx) =>
-      ctx.args.length === 0
-        ? moved(ctx, "Temporal.Now.timeZoneId()")
-        : none("local() takes no arguments")
+  method(owner, "local", "`.withTimeZone(Temporal.Now.timeZoneId())` (utc plugin)", (ctx) =>
+    ctx.args.length === 0
+      ? moved(ctx, "Temporal.Now.timeZoneId()")
+      : none("local() takes no arguments")
   );
   method(
     owner,
@@ -907,8 +723,7 @@ export function defineDayjsRules(kit: RuleKit) {
   );
   method(owner, "tz", "`.withTimeZone(zone)` (timezone plugin)", (ctx) => {
     const [zone, keep] = ctx.args;
-    if (keep !== undefined)
-      return none("keeping the local time has no single Temporal method");
+    if (keep !== undefined) return none("keeping the local time has no single Temporal method");
     if (zone === undefined)
       return none(
         ctx.facts.settings.has("dayjs.tz.setDefault")

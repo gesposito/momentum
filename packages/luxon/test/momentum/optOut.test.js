@@ -54,20 +54,18 @@ const zones = [
 
 describe("Settings.temporalNative", () => {
   test("is on unless MOMENTUM_TEMPORAL_NATIVE=false opts the test run out", () => {
-    expect(Settings.temporalNative).toBe(
-      process.env.MOMENTUM_TEMPORAL_NATIVE !== "false"
-    );
+    expect(Settings.temporalNative).toBe(process.env.MOMENTUM_TEMPORAL_NATIVE !== "false");
     expect(inMode(false, () => Settings.temporalNative)).toBe(false);
     expect(inMode(true, () => Settings.temporalNative)).toBe(true);
   });
 
   test("leaves DateTimes created in the other mode intact", () => {
-    const dt = inMode(true, () =>
-      DateTime.fromMillis(1494853954567, { zone: "Europe/Rome" })
-    );
-    expect(
-      inMode(false, () => [dt.toISO(), dt.weekNumber, dt.ordinal])
-    ).toEqual(["2017-05-15T15:12:34.567+02:00", 20, 135]);
+    const dt = inMode(true, () => DateTime.fromMillis(1494853954567, { zone: "Europe/Rome" }));
+    expect(inMode(false, () => [dt.toISO(), dt.weekNumber, dt.ordinal])).toEqual([
+      "2017-05-15T15:12:34.567+02:00",
+      20,
+      135,
+    ]);
   });
 });
 
@@ -76,8 +74,7 @@ describe("both cores", () => {
     const anyZone = fc.constantFrom(...zones, "Pacific/Apia", "Asia/Manila");
     fc.assert(
       fc.property(anyZone, anyInstant, (zone, ts) => {
-        const create = () =>
-            describeDateTime(DateTime.fromMillis(ts, { zone })),
+        const create = () => describeDateTime(DateTime.fromMillis(ts, { zone })),
           [native, luxon] = inBothModes(create);
         expect(luxon).toEqual(native);
       })
@@ -136,25 +133,20 @@ describe("both cores", () => {
       { requiredKeys: [] }
     );
     fc.assert(
-      fc.property(
-        fc.constantFrom(...zones),
-        modern,
-        durations,
-        (zone, ts, duration) => {
-          const [native, luxon] = inBothModes(() => {
-            const dt = DateTime.fromMillis(ts, { zone }),
-              dur = Duration.fromObject(duration);
-            return [
-              describeDateTime(dt.plus(dur)),
-              describeDateTime(dt.minus(dur)),
-              describeDateTime(dt.startOf("week")),
-              describeDateTime(dt.endOf("month")),
-              describeDateTime(dt.set({ weekNumber: 1 })),
-            ];
-          });
-          expect(luxon).toEqual(native);
-        }
-      )
+      fc.property(fc.constantFrom(...zones), modern, durations, (zone, ts, duration) => {
+        const [native, luxon] = inBothModes(() => {
+          const dt = DateTime.fromMillis(ts, { zone }),
+            dur = Duration.fromObject(duration);
+          return [
+            describeDateTime(dt.plus(dur)),
+            describeDateTime(dt.minus(dur)),
+            describeDateTime(dt.startOf("week")),
+            describeDateTime(dt.endOf("month")),
+            describeDateTime(dt.set({ weekNumber: 1 })),
+          ];
+        });
+        expect(luxon).toEqual(native);
+      })
     );
   });
 });

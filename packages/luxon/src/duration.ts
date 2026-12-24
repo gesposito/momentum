@@ -1,8 +1,4 @@
-import {
-  InvalidArgumentError,
-  InvalidDurationError,
-  InvalidUnitError,
-} from "./errors.js";
+import { InvalidArgumentError, InvalidDurationError, InvalidUnitError } from "./errors.js";
 import Formatter from "./impl/formatter.js";
 import Invalid from "./impl/invalid.js";
 import Locale from "./impl/locale.js";
@@ -147,9 +143,7 @@ const reverseUnits = /* @__PURE__ */ orderedUnits.slice(0).reverse();
 // for toHuman due to missing support from Intl.
 // if value is set, then key is what to convert to and value is what to convert
 // if value is null, then key is a unit to be ignored
-const humanizeUnitConversion: Partial<
-  Record<DurationUnit, DurationUnit | null>
-> = {
+const humanizeUnitConversion: Partial<Record<DurationUnit, DurationUnit | null>> = {
   months: "quarters",
   quarters: null,
 };
@@ -273,10 +267,7 @@ export default class Duration {
    * @param opts.conversionAccuracy - the preset conversion system to use
    * @param opts.matrix - the custom conversion system to use
    */
-  static fromObject(
-    obj: DurationLikeObject,
-    opts: DurationOptions = {}
-  ): Duration {
+  static fromObject(obj: DurationLikeObject, opts: DurationOptions = {}): Duration {
     if (obj == null || typeof obj !== "object") {
       throw new InvalidArgumentError(
         `Duration.fromObject: argument expected to be an object, got ${
@@ -330,10 +321,7 @@ export default class Duration {
     if (parsed) {
       return Duration.fromObject(parsed as DurationLikeObject, opts);
     } else {
-      return Duration.invalid(
-        "unparsable",
-        `the input "${text}" can't be parsed as ISO 8601`
-      );
+      return Duration.invalid("unparsable", `the input "${text}" can't be parsed as ISO 8601`);
     }
   }
 
@@ -353,10 +341,7 @@ export default class Duration {
     if (parsed) {
       return Duration.fromObject(parsed as DurationLikeObject, opts);
     } else {
-      return Duration.invalid(
-        "unparsable",
-        `the input "${text}" can't be parsed as ISO 8601`
-      );
+      return Duration.invalid("unparsable", `the input "${text}" can't be parsed as ISO 8601`);
     }
   }
 
@@ -365,18 +350,12 @@ export default class Duration {
    * @param reason - simple string of why this datetime is invalid. Should not contain parameters or anything else data-dependent
    * @param explanation - longer explanation, may include parameters and other useful debugging information
    */
-  static invalid(
-    reason: string | Invalid,
-    explanation: string | null = null
-  ): Duration {
+  static invalid(reason: string | Invalid, explanation: string | null = null): Duration {
     if (!reason) {
-      throw new InvalidArgumentError(
-        "need to specify a reason the Duration is invalid"
-      );
+      throw new InvalidArgumentError("need to specify a reason the Duration is invalid");
     }
 
-    const invalid =
-      reason instanceof Invalid ? reason : new Invalid(reason, explanation);
+    const invalid = reason instanceof Invalid ? reason : new Invalid(reason, explanation);
 
     if (Settings.throwOnInvalid) {
       throw new InvalidDurationError(invalid);
@@ -503,9 +482,7 @@ export default class Duration {
         if (convertUnit) {
           const val2 = this.values[convertUnit];
           if (val2) {
-            val =
-              (val ?? 0) +
-              val2 * ((this.matrix as Matrix)[convertUnit][unit] as number);
+            val = (val ?? 0) + val2 * ((this.matrix as Matrix)[convertUnit][unit] as number);
           }
         }
         if (isUndefined(val) || (val === 0 && !showZeros)) {
@@ -559,20 +536,14 @@ export default class Duration {
       s += toISONumber(this.months + this.quarters * 3) + "M";
     if (this.weeks !== 0) s += toISONumber(this.weeks) + "W";
     if (this.days !== 0) s += toISONumber(this.days) + "D";
-    if (
-      this.hours !== 0 ||
-      this.minutes !== 0 ||
-      this.seconds !== 0 ||
-      this.milliseconds !== 0
-    )
+    if (this.hours !== 0 || this.minutes !== 0 || this.seconds !== 0 || this.milliseconds !== 0)
       s += "T";
     if (this.hours !== 0) s += toISONumber(this.hours) + "H";
     if (this.minutes !== 0) s += toISONumber(this.minutes) + "M";
     if (this.seconds !== 0 || this.milliseconds !== 0)
       // this will handle "floating point madness" by removing extra decimal places
       // https://stackoverflow.com/questions/588004/is-floating-point-math-broken
-      s +=
-        toISONumber(roundTo(this.seconds + this.milliseconds / 1000, 3)) + "S";
+      s += toISONumber(roundTo(this.seconds + this.milliseconds / 1000, 3)) + "S";
     if (s === "P") s += "T0S";
     return s;
   }
@@ -796,10 +767,7 @@ export default class Duration {
 
     // built is the final result, accumulated is our "working copy" of things still to do
     const built: Record<string, number> = {},
-      accumulated: Record<string, number> = this.toObject() as Record<
-        string,
-        number
-      >;
+      accumulated: Record<string, number> = this.toObject() as Record<string, number>;
 
     // Pass 1: Build up the target units largest to smallest.
     //         Units grab as many whole units (e.g., grab "1 year" from "370 days") as they can from anything
@@ -881,9 +849,7 @@ export default class Duration {
                 // => -122 / 60 => -3 hours to borrow so that we get 0 hours, 58 minutes
                 // Another example: -3 hours, 122 minutes
                 // => 122 / 60 => 3 hours to borrow so that we get 0 hours, -58 minutes
-                const toBorrow = Math.trunc(
-                  (unitValue + (conv - 1) * unitSign) / conv
-                );
+                const toBorrow = Math.trunc((unitValue + (conv - 1) * unitSign) / conv);
                 built[higherUnit] += toBorrow;
                 // this may leave a fractional part behind - it will be fixed below
                 built[unit] -= toBorrow * conv;

@@ -7,11 +7,7 @@
 // assignments, locale configuration). Pass 2 computes each use's outcome with those facts.
 
 import { dirname, relative } from "node:path";
-import {
-  SyntaxKind,
-  type Node,
-  type SourceFile,
-} from "typescript/unstable/ast";
+import { SyntaxKind, type Node, type SourceFile } from "typescript/unstable/ast";
 import {
   TypeFlags,
   type Type,
@@ -189,10 +185,7 @@ const localeSettings = new Set([
 ]);
 
 /** The classes of Day.js; the others are momentum's (or Luxon's). */
-const dayjsClasses: ReadonlySet<string> = new Set<ClassName>([
-  "Dayjs",
-  "DayjsTimezone",
-]);
+const dayjsClasses: ReadonlySet<string> = new Set<ClassName>(["Dayjs", "DayjsTimezone"]);
 
 /** Libraries whose callable export stands for a class: `typeof dayjs`, as JavaScript types it. */
 const staticAliases: Readonly<Record<string, ClassName>> = { dayjs: "Dayjs" };
@@ -221,10 +214,7 @@ export function skipParentheses(node: Node): Node {
 /** Parentheses and non-null assertions: unlike casts, they leave a value's type to the value. */
 export function skipTransparent(node: Node): Node {
   let n = node;
-  while (
-    n.kind === SyntaxKind.ParenthesizedExpression ||
-    n.kind === SyntaxKind.NonNullExpression
-  )
+  while (n.kind === SyntaxKind.ParenthesizedExpression || n.kind === SyntaxKind.NonNullExpression)
     n = (n as any).expression;
   return n;
 }
@@ -246,8 +236,7 @@ export async function analyze(
   const libraryDirs = new Map<string, boolean>();
   const ofDayjs = (s: string) => s === "dayjs" || s.startsWith("dayjs/");
   /** A listed module or one of its entry points, such as dayjs/plugin/utc. */
-  const ofModules = (s: string) =>
-    modules.some((m) => s === m || s.startsWith(`${m}/`));
+  const ofModules = (s: string) => modules.some((m) => s === m || s.startsWith(`${m}/`));
   const classifiedById = new Map<number, Classified | null>();
 
   /**
@@ -263,27 +252,19 @@ export async function analyze(
       if (!String(error).includes("panic:")) throw error;
       if (nodes.length === 1) return [undefined];
       const half = Math.ceil(nodes.length / 2);
-      return [
-        ...(await typesAt(nodes.slice(0, half))),
-        ...(await typesAt(nodes.slice(half))),
-      ];
+      return [...(await typesAt(nodes.slice(0, half))), ...(await typesAt(nodes.slice(half)))];
     }
   }
 
   /** The symbols of many nodes, in one request, isolating nodes that make the API panic. */
-  async function symbolsAt(
-    nodes: Node[]
-  ): Promise<({ id: number } | undefined)[]> {
+  async function symbolsAt(nodes: Node[]): Promise<({ id: number } | undefined)[]> {
     try {
       return await checker.getSymbolAtLocation(nodes);
     } catch (error) {
       if (!String(error).includes("panic:")) throw error;
       if (nodes.length === 1) return [undefined];
       const half = Math.ceil(nodes.length / 2);
-      return [
-        ...(await symbolsAt(nodes.slice(0, half))),
-        ...(await symbolsAt(nodes.slice(half))),
-      ];
+      return [...(await symbolsAt(nodes.slice(0, half))), ...(await symbolsAt(nodes.slice(half)))];
     }
   }
 
@@ -304,9 +285,7 @@ export async function analyze(
       const symbol = await type.getSymbol();
       const path = symbol?.declarations[0]?.path?.toLowerCase();
       const dir =
-        path === undefined
-          ? undefined
-          : [...libraryDirs.keys()].find((d) => path.startsWith(d));
+        path === undefined ? undefined : [...libraryDirs.keys()].find((d) => path.startsWith(d));
       if (dir !== undefined) {
         const printed = await checker.typeToString(type);
         const m = /^(typeof )?([\w$]+)(<.*>)?$/.exec(printed);
@@ -325,10 +304,7 @@ export async function analyze(
             isStatic: m[1] !== undefined,
           };
         // dayjs is a function exported with `export =`: its type is the module's
-        else if (
-          inDayjs &&
-          /^typeof import\(".*[\\/]index\.d\.ts"\)$/.test(printed)
-        )
+        else if (inDayjs && /^typeof import\(".*[\\/]index\.d\.ts"\)$/.test(printed))
           result = { owner: "Dayjs", name: "dayjs", isStatic: true };
       }
     }
@@ -336,19 +312,14 @@ export async function analyze(
     return result;
   }
 
-  const instanceOf = async (
-    type: Type | undefined
-  ): Promise<ClassName | null> => {
+  const instanceOf = async (type: Type | undefined): Promise<ClassName | null> => {
     const c = await classify(type);
     return c && !c.isStatic ? c.owner : null;
   };
 
   /** A momentum class found inside a type: its properties, elements and union members. */
   const containedById = new Map<number, ClassName | null>();
-  async function contained(
-    type: Type | undefined,
-    depth = 0
-  ): Promise<ClassName | null> {
+  async function contained(type: Type | undefined, depth = 0): Promise<ClassName | null> {
     if (type === undefined || depth > 3) return null;
     const cached = containedById.get(type.id);
     if (cached !== undefined) return cached;
@@ -361,21 +332,13 @@ export async function analyze(
       const properties = await checker.getPropertiesOfType(type);
       if (properties.length <= 64)
         for (const property of properties) {
-          if (
-            (found = await contained(
-              await checker.getTypeOfSymbol(property),
-              depth + 1
-            ))
-          )
-            break;
+          if ((found = await contained(await checker.getTypeOfSymbol(property), depth + 1))) break;
         }
       if (
         found === null &&
         ((await checker.isArrayType(type)) || (await checker.isTupleType(type)))
       )
-        for (const element of await checker.getTypeArguments(
-          type as TypeReference
-        ))
+        for (const element of await checker.getTypeArguments(type as TypeReference))
           if ((found = await contained(element, depth + 1))) break;
     }
     containedById.set(type.id, found);
@@ -412,16 +375,13 @@ export async function analyze(
     for (const statement of (sourceFile as any).statements as Node[]) {
       if (statement.kind !== SyntaxKind.ImportDeclaration) continue;
       const spec = (statement as any).moduleSpecifier;
-      if (spec?.kind !== SyntaxKind.StringLiteral || !ofModules(spec.text))
-        continue;
+      if (spec?.kind !== SyntaxKind.StringLiteral || !ofModules(spec.text)) continue;
       file.imports.push({ node: statement, module: spec.text });
       const clause = (statement as any).importClause;
       const bindings = clause?.namedBindings;
       for (const name of [
         clause?.name,
-        bindings?.kind === SyntaxKind.NamespaceImport
-          ? bindings.name
-          : undefined,
+        bindings?.kind === SyntaxKind.NamespaceImport ? bindings.name : undefined,
         ...(bindings?.elements ?? []).map((e: any) => e.name),
       ])
         if (name) {
@@ -453,32 +413,21 @@ export async function analyze(
       file.imports.map((i) => (i.node as any).moduleSpecifier)
     );
     const bindingTypes = await checker.getTypeAtLocation(bindingNodes);
-    const bindingSymbols = await Promise.all(
-      bindingTypes.map((t) => t?.getSymbol())
-    );
+    const bindingSymbols = await Promise.all(bindingTypes.map((t) => t?.getSymbol()));
     // which library a directory belongs to follows from the module it was imported as
     const modulesOf = [...file.imports.map((i) => i.module), ...bindingModules];
     [...moduleSymbols, ...bindingSymbols].forEach((symbol, i) => {
       const p = symbol?.declarations[0]?.path;
       if (p) {
         const d = `${dirname(p).toLowerCase()}/`;
-        libraryDirs.set(
-          d,
-          (libraryDirs.get(d) ?? false) || ofDayjs(modulesOf[i])
-        );
+        libraryDirs.set(d, (libraryDirs.get(d) ?? false) || ofDayjs(modulesOf[i]));
       }
     });
   }
   const inLibrary = (path: string) =>
     [...libraryDirs.keys()].some((d) => path.toLowerCase().startsWith(d));
 
-  for (const {
-    file,
-    importedNames,
-    importedFrom,
-    importedAs,
-    namespaces,
-  } of prepared) {
+  for (const { file, importedNames, importedFrom, importedAs, namespaces } of prepared) {
     if (inLibrary(file.path)) continue;
     const { path, sourceFile } = file;
     const text = sourceFile.text;
@@ -509,8 +458,7 @@ export async function analyze(
           if (spec?.kind === SyntaxKind.StringLiteral && ofModules(spec.text))
             moduleUses.push({
               node,
-              reason:
-                "re-exports momentum's API, which Temporal does not provide",
+              reason: "re-exports momentum's API, which Temporal does not provide",
             });
           break;
         }
@@ -575,9 +523,7 @@ export async function analyze(
           )
             opaqueNames.add(name);
           else if (
-            !(
-              p?.kind === SyntaxKind.PropertyAccessExpression && p.name === node
-            ) &&
+            !(p?.kind === SyntaxKind.PropertyAccessExpression && p.name === node) &&
             !(p?.kind === SyntaxKind.QualifiedName && p.right === node) &&
             !(p?.kind === SyntaxKind.PropertyAssignment && p.name === node)
           )
@@ -595,8 +541,7 @@ export async function analyze(
             text.startsWith("const", list.getStart(sourceFile)) &&
             !(statement.modifiers ?? []).some(
               (m: Node) =>
-                m.kind === SyntaxKind.ExportKeyword ||
-                m.kind === SyntaxKind.DeclareKeyword
+                m.kind === SyntaxKind.ExportKeyword || m.kind === SyntaxKind.DeclareKeyword
             )
           )
             constDeclarations.push(node);
@@ -623,14 +568,11 @@ export async function analyze(
     };
     const askObject = (n: Node, depth: number) => {
       const inner = skipParentheses(n);
-      if (inner.kind !== SyntaxKind.ObjectLiteralExpression || depth > 2)
-        return;
+      if (inner.kind !== SyntaxKind.ObjectLiteralExpression || depth > 2) return;
       for (const p of (inner as any).properties as Node[]) {
         const init =
           (p as any).initializer ??
-          (p.kind === SyntaxKind.ShorthandPropertyAssignment
-            ? (p as any).name
-            : undefined);
+          (p.kind === SyntaxKind.ShorthandPropertyAssignment ? (p as any).name : undefined);
         if (init) {
           ask(init);
           askObject(init, depth + 1);
@@ -641,10 +583,7 @@ export async function analyze(
       ask((p as any).expression);
       ask(p);
       const parent = p.parent;
-      if (
-        parent?.kind === SyntaxKind.CallExpression &&
-        (parent as any).expression === p
-      )
+      if (parent?.kind === SyntaxKind.CallExpression && (parent as any).expression === p)
         ask(parent);
     }
     for (const b of binaries) {
@@ -656,10 +595,7 @@ export async function analyze(
     // a call of a library's callable export, such as dayjs(...)
     for (const c of calls) {
       const callee = skipParentheses((c as any).expression);
-      if (
-        callee?.kind === SyntaxKind.Identifier &&
-        importedNames.has((callee as any).text)
-      ) {
+      if (callee?.kind === SyntaxKind.Identifier && importedNames.has((callee as any).text)) {
         ask(callee);
         ask(c);
       }
@@ -667,10 +603,7 @@ export async function analyze(
     for (const c of calls)
       for (const a of (c as any).arguments ?? []) {
         // an empty array holds nothing, and its type can make TypeScript 7.0.2 panic (typesAt)
-        if (
-          a.kind === SyntaxKind.ArrayLiteralExpression &&
-          (a as any).elements.length === 0
-        )
+        if (a.kind === SyntaxKind.ArrayLiteralExpression && (a as any).elements.length === 0)
           continue;
         ask(a);
         askObject(a, 0);
@@ -686,11 +619,7 @@ export async function analyze(
       const start = node.getStart(sourceFile);
       let line = 1;
       let lineStart = 0;
-      for (
-        let i = text.indexOf("\n");
-        i !== -1 && i < start;
-        i = text.indexOf("\n", i + 1)
-      ) {
+      for (let i = text.indexOf("\n"); i !== -1 && i < start; i = text.indexOf("\n", i + 1)) {
         line++;
         lineStart = i + 1;
       }
@@ -704,10 +633,7 @@ export async function analyze(
     const original = (n: Node) => text.slice(n.getStart(sourceFile), n.end);
 
     /** What is statically known about an expression, its text given by `textOf`. */
-    const staticOf = async (
-      node: Node,
-      textOf: (n: Node) => string
-    ): Promise<Static> => {
+    const staticOf = async (node: Node, textOf: (n: Node) => string): Promise<Static> => {
       const n = skipParentheses(node);
       switch (n.kind) {
         case SyntaxKind.NumericLiteral:
@@ -723,10 +649,8 @@ export async function analyze(
           const operand = skipParentheses((n as any).operand);
           if (operand.kind === SyntaxKind.NumericLiteral) {
             const v = Number((operand as any).text);
-            if ((n as any).operator === SyntaxKind.MinusToken)
-              return { kind: "number", value: -v };
-            if ((n as any).operator === SyntaxKind.PlusToken)
-              return { kind: "number", value: v };
+            if ((n as any).operator === SyntaxKind.MinusToken) return { kind: "number", value: -v };
+            if ((n as any).operator === SyntaxKind.PlusToken) return { kind: "number", value: v };
           }
           break;
         }
@@ -761,11 +685,7 @@ export async function analyze(
         }
         case SyntaxKind.PropertyAccessExpression: {
           const c = await classify(typeOf.get((n as any).expression));
-          if (
-            c?.isStatic &&
-            c.owner === "DateTime" &&
-            (n as any).name.text in presets()
-          )
+          if (c?.isStatic && c.owner === "DateTime" && (n as any).name.text in presets())
             return {
               kind: "member",
               owner: "DateTime",
@@ -783,10 +703,7 @@ export async function analyze(
           return { kind: "number", value };
         const owner = await instanceOf(type);
         if (owner) return { kind: "dynamic", type: owner };
-        if (
-          type.flags & TypeFlags.Object &&
-          (await checker.typeToString(type)) === "Date"
-        )
+        if (type.flags & TypeFlags.Object && (await checker.typeToString(type)) === "Date")
           return { kind: "dynamic", type: "date" };
         if (type.flags & (TypeFlags.Number | TypeFlags.NumberLiteral))
           return { kind: "dynamic", type: "number" };
@@ -799,9 +716,7 @@ export async function analyze(
     };
 
     /** The units of a Duration built right there by fromObject (literal units) or fromMillis. */
-    const durationUnits = async (
-      receiver: Node
-    ): Promise<string[] | undefined> => {
+    const durationUnits = async (receiver: Node): Promise<string[] | undefined> => {
       const call = skipParentheses(receiver) as any;
       if (
         call.kind !== SyntaxKind.CallExpression ||
@@ -812,13 +727,10 @@ export async function analyze(
       if (!factory?.isStatic || factory.owner !== "Duration") return undefined;
       const name = call.expression.name.text;
       if (name === "fromMillis") return ["milliseconds"];
-      if (name !== "fromObject" || call.arguments.length !== 1)
-        return undefined;
+      if (name !== "fromObject" || call.arguments.length !== 1) return undefined;
       const value = await staticOf(call.arguments[0], original);
       return value.kind === "object"
-        ? Object.keys(value.props).map((k) =>
-            (k.endsWith("s") ? k : `${k}s`).toLowerCase()
-          )
+        ? Object.keys(value.props).map((k) => (k.endsWith("s") ? k : `${k}s`).toLowerCase())
         : undefined;
     };
 
@@ -843,18 +755,15 @@ export async function analyze(
         computeOf: computeOf ?? outcomeOf,
       });
     };
-    const passthrough =
-      (differences: readonly DifferenceId[]) => (): Outcome => ({
-        kind: "rewrite",
-        text: "",
-        differences,
-        precedence: "member",
-      });
+    const passthrough = (differences: readonly DifferenceId[]) => (): Outcome => ({
+      kind: "rewrite",
+      text: "",
+      differences,
+      precedence: "member",
+    });
 
     for (const m of moduleUses)
-      record("module", m.node, "momentum module", null, [], () =>
-        none(m.reason)
-      );
+      record("module", m.node, "momentum module", null, [], () => none(m.reason));
 
     // property reads and method calls
     const memberNodes = new Set<Node>();
@@ -878,28 +787,19 @@ export async function analyze(
           if (localeSettings.has(name)) facts.localeConfigured = true;
         }
         record("member", parent, `${owner}.${name} =`, null, [], () =>
-          none(
-            classNotes[owner] ??
-              "assigning to momentum objects has no Temporal counterpart"
-          )
+          none(classNotes[owner] ?? "assigning to momentum objects has no Temporal counterpart")
         );
         continue;
       }
-      const isCall =
-        parent?.kind === SyntaxKind.CallExpression &&
-        (parent as any).expression === p;
+      const isCall = parent?.kind === SyntaxKind.CallExpression && (parent as any).expression === p;
       const node = isCall ? parent : p;
       memberNodes.add(node);
       const args: Node[] = isCall ? [...(parent as any).arguments] : [];
       if (owner === "Dayjs" || owner === "DayjsTimezone") {
         // dayjs.tz.guess(): the use is the outer call, not the read of dayjs.tz
         if (c.isStatic && name === "tz" && !isCall) continue;
-        if (isCall && name === "locale" && args.length > 0)
-          facts.localeConfigured = true;
-        if (
-          name === "tz" ||
-          (name === "utcOffset" && isCall && args.length > 0)
-        )
+        if (isCall && name === "locale" && args.length > 0) facts.localeConfigured = true;
+        if (name === "tz" || (name === "utcOffset" && isCall && args.length > 0))
           facts.settings.add("dayjs:zones");
         if (name === "utc") facts.settings.add("dayjs:utc");
         if (owner === "DayjsTimezone" && name === "setDefault")
@@ -911,9 +811,7 @@ export async function analyze(
             plugin?.kind === SyntaxKind.Identifier
               ? importedFrom.get((plugin as any).text)
               : undefined;
-          const known =
-            from &&
-            /^dayjs\/plugin\/([\w-]+?)(?:\/index)?(?:\.js)?$/.exec(from);
+          const known = from && /^dayjs\/plugin\/([\w-]+?)(?:\/index)?(?:\.js)?$/.exec(from);
           facts.settings.add(`dayjs:plugin:${known ? known[1] : "?"}`);
           // the statement goes with the imports when the whole project switches
           const statement = parent!.parent;
@@ -935,11 +833,7 @@ export async function analyze(
       const produces = await instanceOf(typeOf.get(node));
       const inputs: Node[] = c.isStatic ? [] : [receiver];
       for (const a of args) if (await instanceOf(typeOf.get(a))) inputs.push(a);
-      if (
-        isCall &&
-        !c.isStatic &&
-        (name === "setLocale" || name === "reconfigure")
-      )
+      if (isCall && !c.isStatic && (name === "setLocale" || name === "reconfigure"))
         facts.localeConfigured = true;
       if (isCall && c.isStatic && owner !== "Settings")
         for (const a of args) {
@@ -953,13 +847,9 @@ export async function analyze(
         }
       const form = isCall ? "call" : "get";
       const subject = `${owner}${c.isStatic ? "." : "#"}${name}`;
-      const argValues = await Promise.all(
-        args.map((a) => staticOf(a, original))
-      );
+      const argValues = await Promise.all(args.map((a) => staticOf(a, original)));
       const receiverUnits =
-        owner === "Duration" && !c.isStatic
-          ? await durationUnits(receiver)
-          : undefined;
+        owner === "Duration" && !c.isStatic ? await durationUnits(receiver) : undefined;
       uses.push({
         kind: "member",
         file: path,
@@ -998,16 +888,13 @@ export async function analyze(
 
     // calls of a library's callable export: dayjs(...)
     for (const call of calls) {
-      if (call.kind !== SyntaxKind.CallExpression || memberNodes.has(call))
-        continue;
+      if (call.kind !== SyntaxKind.CallExpression || memberNodes.has(call)) continue;
       const callee = skipParentheses((call as any).expression);
       const c = await classify(typeOf.get(callee));
       if (!c?.isStatic || c.owner !== "Dayjs") continue;
       memberNodes.add(call);
       const args: Node[] = [...(call as any).arguments];
-      const argValues = await Promise.all(
-        args.map((a) => staticOf(a, original))
-      );
+      const argValues = await Promise.all(args.map((a) => staticOf(a, original)));
       const inputs: Node[] = [];
       for (const a of args) if (await instanceOf(typeOf.get(a))) inputs.push(a);
       uses.push({
@@ -1045,12 +932,9 @@ export async function analyze(
     // calls of date-fns's functions: addDays(date, 1), fns.addDays(date, 1)
     const dateFnsModule = (m: string | undefined) =>
       m !== undefined &&
-      (m === "date-fns" ||
-        m.startsWith("date-fns/") ||
-        m.startsWith("@date-fns/"));
+      (m === "date-fns" || m.startsWith("date-fns/") || m.startsWith("@date-fns/"));
     for (const call of calls) {
-      if (call.kind !== SyntaxKind.CallExpression || memberNodes.has(call))
-        continue;
+      if (call.kind !== SyntaxKind.CallExpression || memberNodes.has(call)) continue;
       const callee = skipParentheses((call as any).expression);
       let module: string | undefined;
       let name: string | undefined;
@@ -1068,12 +952,9 @@ export async function analyze(
       // the curried variants of date-fns/fp take their arguments the other way round
       if (module!.startsWith("date-fns/fp")) name = "fp";
       memberNodes.add(call);
-      if (name === "setDefaultOptions")
-        facts.settings.add("date-fns:defaultOptions");
+      if (name === "setDefaultOptions") facts.settings.add("date-fns:defaultOptions");
       const args: Node[] = [...(call as any).arguments];
-      const argValues = await Promise.all(
-        args.map((a) => staticOf(a, original))
-      );
+      const argValues = await Promise.all(args.map((a) => staticOf(a, original)));
       const fn = name;
       uses.push({
         kind: "member",
@@ -1137,8 +1018,7 @@ export async function analyze(
       if (!l && !r) continue;
       if (neutralOperators.has(op)) continue;
       if (
-        (op === SyntaxKind.EqualsEqualsToken ||
-          op === SyntaxKind.ExclamationEqualsToken) &&
+        (op === SyntaxKind.EqualsEqualsToken || op === SyntaxKind.ExclamationEqualsToken) &&
         l &&
         r
       )
@@ -1168,13 +1048,7 @@ export async function analyze(
             null,
             [side],
             () => valueOfOutcome(owner, original(side), file.quote),
-            (rr) =>
-              valueOfOutcome(
-                owner,
-                rr.operand(side),
-                file.quote,
-                rr.shapeOf(side)
-              )
+            (rr) => valueOfOutcome(owner, rr.operand(side), file.quote, rr.shapeOf(side))
           );
     }
     for (const u of unaries) {
@@ -1188,13 +1062,7 @@ export async function analyze(
           null,
           [operand],
           () => valueOfOutcome(owner, original(operand), file.quote),
-          (rr) =>
-            valueOfOutcome(
-              owner,
-              rr.operand(operand),
-              file.quote,
-              rr.shapeOf(operand)
-            )
+          (rr) => valueOfOutcome(owner, rr.operand(operand), file.quote, rr.shapeOf(operand))
         );
     }
     for (const s of spans) {
@@ -1208,8 +1076,7 @@ export async function analyze(
           null,
           [e],
           () => toStringOutcome(owner, original(e), file.quote),
-          (rr) =>
-            toStringOutcome(owner, rr.operand(e), file.quote, rr.shapeOf(e))
+          (rr) => toStringOutcome(owner, rr.operand(e), file.quote, rr.shapeOf(e))
         );
     }
 
@@ -1255,10 +1122,7 @@ export async function analyze(
             [],
             passthrough(["inspect-output"])
           );
-        else if (
-          call.kind === SyntaxKind.CallExpression &&
-          calleeText === "String"
-        )
+        else if (call.kind === SyntaxKind.CallExpression && calleeText === "String")
           record(
             "toString",
             arg,
@@ -1266,13 +1130,7 @@ export async function analyze(
             null,
             [arg],
             () => toStringOutcome(owner, original(arg), file.quote),
-            (rr) =>
-              toStringOutcome(
-                owner,
-                rr.operand(arg),
-                file.quote,
-                rr.shapeOf(arg)
-              )
+            (rr) => toStringOutcome(owner, rr.operand(arg), file.quote, rr.shapeOf(arg))
           );
         else if (
           (call.kind === SyntaxKind.CallExpression &&
@@ -1286,13 +1144,7 @@ export async function analyze(
             null,
             [arg],
             () => valueOfOutcome(owner, original(arg), file.quote),
-            (rr) =>
-              valueOfOutcome(
-                owner,
-                rr.operand(arg),
-                file.quote,
-                rr.shapeOf(arg)
-              )
+            (rr) => valueOfOutcome(owner, rr.operand(arg), file.quote, rr.shapeOf(arg))
           );
         else signatureChecks.push({ call, index, arg, owner });
       }
@@ -1300,9 +1152,7 @@ export async function analyze(
     for (const { call, index, arg, owner } of signatureChecks) {
       const signature = await checker.getResolvedSignature(call);
       const declaration = signature?.declaration?.path?.toLowerCase();
-      const parameter = signature
-        ? await checker.getParameterType(signature, index)
-        : undefined;
+      const parameter = signature ? await checker.getParameterType(signature, index) : undefined;
       const expected = await classify(parameter);
       const inProject =
         declaration !== undefined &&
@@ -1310,39 +1160,23 @@ export async function analyze(
         !declaration.includes("/node_modules/");
       if (expected && !expected.isStatic && expected.owner !== null) {
         if (!inProject)
-          record(
-            "escape",
-            arg,
-            `${owner} passed to a dependency`,
-            null,
-            [arg],
-            () =>
-              none(
-                `a dependency (${declaration ? relative(root, declaration) : "unknown"}) expects momentum or Luxon objects`
-              )
+          record("escape", arg, `${owner} passed to a dependency`, null, [arg], () =>
+            none(
+              `a dependency (${declaration ? relative(root, declaration) : "unknown"}) expects momentum or Luxon objects`
+            )
           );
         continue;
       }
       const flags = parameter?.flags ?? TypeFlags.Any;
       const opaque =
         flags &
-          (TypeFlags.Any |
-            TypeFlags.Unknown |
-            TypeFlags.TypeParameter |
-            TypeFlags.NonPrimitive) ||
-        (flags & TypeFlags.Object &&
-          (await checker.typeToString(parameter!)) === "{}");
+          (TypeFlags.Any | TypeFlags.Unknown | TypeFlags.TypeParameter | TypeFlags.NonPrimitive) ||
+        (flags & TypeFlags.Object && (await checker.typeToString(parameter!)) === "{}");
       if (opaque)
-        record(
-          "escape",
-          arg,
-          `${owner} passed to untyped code`,
-          null,
-          [arg],
-          () =>
-            none(
-              `passed to code that accepts any value (${original((call as any).expression)}); check it does not use momentum methods`
-            )
+        record("escape", arg, `${owner} passed to untyped code`, null, [arg], () =>
+          none(
+            `passed to code that accepts any value (${original((call as any).expression)}); check it does not use momentum methods`
+          )
         );
     }
 
@@ -1370,10 +1204,7 @@ export async function analyze(
     for (const i of idents) {
       const parent = i.parent;
       if (!parent) continue;
-      if (
-        parent.kind === SyntaxKind.PropertyAccessExpression &&
-        (parent as any).expression === i
-      )
+      if (parent.kind === SyntaxKind.PropertyAccessExpression && (parent as any).expression === i)
         continue;
       if (
         parent.kind === SyntaxKind.BinaryExpression &&
@@ -1388,11 +1219,7 @@ export async function analyze(
       )
         continue;
       // dayjs(...): a call of the export, analysed above
-      if (
-        parent.kind === SyntaxKind.CallExpression &&
-        (parent as any).expression === i
-      )
-        continue;
+      if (parent.kind === SyntaxKind.CallExpression && (parent as any).expression === i) continue;
       if (
         parent.kind === SyntaxKind.ImportSpecifier ||
         parent.kind === SyntaxKind.ImportClause ||
@@ -1408,17 +1235,14 @@ export async function analyze(
       const c = await classify(typeOf.get(i));
       if (c?.isStatic && c.owner)
         record("class", i, `${c.owner} used as a value`, null, [], () =>
-          none(
-            "the class itself is passed around; its Temporal counterpart has a different API"
-          )
+          none("the class itself is passed around; its Temporal counterpart has a different API")
         );
     }
 
     // constants holding a momentum value, and every reference to them, as the checker sees them
     const valueUses = new Set<Node>();
     for (const u of uses)
-      if (u.file === path && u.kind === "member" && u.produces)
-        valueUses.add(u.node);
+      if (u.file === path && u.kind === "member" && u.produces) valueUses.add(u.node);
     // a top-level constant of a script is global: other files may refer to it
     const isModule = ((sourceFile as any).statements as any[]).some(
       (s) =>
@@ -1426,9 +1250,7 @@ export async function analyze(
         s.kind === SyntaxKind.ImportEqualsDeclaration ||
         s.kind === SyntaxKind.ExportDeclaration ||
         s.kind === SyntaxKind.ExportAssignment ||
-        (s.modifiers ?? []).some(
-          (m: Node) => m.kind === SyntaxKind.ExportKeyword
-        )
+        (s.modifiers ?? []).some((m: Node) => m.kind === SyntaxKind.ExportKeyword)
     );
     const candidates = constDeclarations.filter(
       (d) =>
@@ -1437,12 +1259,8 @@ export async function analyze(
         (isModule || d.parent?.parent?.parent?.kind !== SyntaxKind.SourceFile)
     );
     if (candidates.length > 0) {
-      const declarationNames = new Set(
-        candidates.map((d) => (d as any).name as Node)
-      );
-      const names = new Set(
-        candidates.map((d) => (d as any).name.text as string)
-      );
+      const declarationNames = new Set(candidates.map((d) => (d as any).name as Node));
+      const names = new Set(candidates.map((d) => (d as any).name.text as string));
       const others = [...names]
         .flatMap((n) => named.get(n) ?? [])
         .filter((i) => !declarationNames.has(i));
@@ -1450,9 +1268,7 @@ export async function analyze(
       const otherSymbols = symbols.slice(declarationNames.size);
       // a name the checker cannot resolve somewhere might be a reference it does not report
       const unresolved = new Set(
-        others
-          .filter((_, i) => otherSymbols[i] === undefined)
-          .map((i) => (i as any).text)
+        others.filter((_, i) => otherSymbols[i] === undefined).map((i) => (i as any).text)
       );
       candidates.forEach((d, i) => {
         const name = (d as any).name.text;
@@ -1464,8 +1280,7 @@ export async function analyze(
           initializer: (d as any).initializer,
           annotation: (d as any).type,
           references: others.filter(
-            (o, j) =>
-              (o as any).text === name && otherSymbols[j]?.id === symbol.id
+            (o, j) => (o as any).text === name && otherSymbols[j]?.id === symbol.id
           ),
         });
       });
@@ -1518,10 +1333,7 @@ export interface Verdict {
   blockingDifferences: Map<DifferenceId, number>;
 }
 
-export function verdict(
-  analysis: Analysis,
-  accepted: ReadonlySet<DifferenceId>
-): Verdict {
+export function verdict(analysis: Analysis, accepted: ReadonlySet<DifferenceId>): Verdict {
   const result: Verdict = {
     fullSwitch: false,
     exact: [],
@@ -1540,17 +1352,12 @@ export function verdict(
       else {
         result.pending.push(use);
         for (const d of missing)
-          result.blockingDifferences.set(
-            d,
-            (result.blockingDifferences.get(d) ?? 0) + 1
-          );
+          result.blockingDifferences.set(d, (result.blockingDifferences.get(d) ?? 0) + 1);
       }
     }
   }
   result.fullSwitch =
-    analysis.uses.length > 0 &&
-    result.leftOff.length === 0 &&
-    result.pending.length === 0;
+    analysis.uses.length > 0 && result.leftOff.length === 0 && result.pending.length === 0;
   return result;
 }
 
@@ -1599,28 +1406,19 @@ export function selectRewrites(
     u.kind === "compare" ||
     u.kind === "valueOf" ||
     u.kind === "toString";
-  const within = (inner: Node, outer: Node) =>
-    inner.pos >= outer.pos && inner.end <= outer.end;
+  const within = (inner: Node, outer: Node) => inner.pos >= outer.pos && inner.end <= outer.end;
 
   // the candidates: an initializer that is a momentum call without a cast, an annotation that
   // converts and no other momentum type in the declaration
   const qualified = new Set(
     analysis.locals.filter((l) => {
-      if (
-        l.references.length === 0 ||
-        !members.has(skipTransparent(l.initializer))
-      )
-        return false;
+      if (l.references.length === 0 || !members.has(skipTransparent(l.initializer))) return false;
       if (l.annotation !== undefined) {
         const t = types.get(l.annotation);
         if (t === undefined || !convertible(t)) return false;
       }
       for (const t of types.values())
-        if (
-          t.file === l.file &&
-          t.node !== l.annotation &&
-          within(t.node, l.declaration)
-        )
+        if (t.file === l.file && t.node !== l.annotation && within(t.node, l.declaration))
           return false;
       return true;
     })
@@ -1665,11 +1463,9 @@ export function selectRewrites(
     if (!convertible(u)) continue;
     const parts: Use[] = [];
     let ok = false;
-    if (u.kind === "member" && u.produces === null)
-      ok = u.inputs.every((i) => chain(i, parts));
+    if (u.kind === "member" && u.produces === null) ok = u.inputs.every((i) => chain(i, parts));
     else if (u.kind === "compare") ok = u.inputs.every((i) => chain(i, parts));
-    else if (u.kind === "valueOf" || u.kind === "toString")
-      ok = chain(u.node, parts);
+    else if (u.kind === "valueOf" || u.kind === "toString") ok = chain(u.node, parts);
     if (ok) {
       selected.add(u);
       for (const p of parts) selected.add(p);

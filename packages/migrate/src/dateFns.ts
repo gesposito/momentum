@@ -7,20 +7,12 @@
 // in plain Temporal. Exactness is checked against date-fns itself by
 // packages/migrate/test/migrateDateFns.test.js.
 
-import type {
-  Arg,
-  ClassName,
-  Context,
-  Outcome,
-  RuleKit,
-  Shape,
-} from "./rules.js";
+import type { Arg, ClassName, Context, Outcome, RuleKit, Shape } from "./rules.js";
 import type { DifferenceId } from "./differences.js";
 
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 const isoWallClock = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/;
-const isoInstant =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+const isoInstant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 /** A Date argument as the analyzer sees it, turned into a ZonedDateTime in the system zone. */
 interface Read {
@@ -30,16 +22,7 @@ interface Read {
 }
 
 export function defineDateFnsRules(kit: RuleKit) {
-  const {
-    staticCall,
-    unsupported,
-    rewrite,
-    none,
-    str,
-    temporal,
-    zonedInstant,
-    epochOf,
-  } = kit;
+  const { staticCall, unsupported, rewrite, none, str, temporal, zonedInstant, epochOf } = kit;
   const owner: ClassName = "DateFns";
   const zone = "Temporal.Now.timeZoneId()";
   const ignoreOffset = (q: string) => `{ offset: ${str("ignore", q)} }`;
@@ -49,14 +32,10 @@ export function defineDateFnsRules(kit: RuleKit) {
   /** The ZonedDateTime for a Date or timestamp argument, or null when nothing is known about it. */
   function read(arg: Arg | undefined): Read | null {
     if (arg === undefined) return null;
-    if (arg.zoned !== undefined)
-      return { zdt: arg.zoned, differences: [], shape: arg.shape };
+    if (arg.zoned !== undefined) return { zdt: arg.zoned, differences: [], shape: arg.shape };
     const v = arg.value;
     const at = (ms: string, differences: DifferenceId[]): Read => {
-      const z = zonedInstant(
-        `Temporal.Instant.fromEpochMilliseconds(${ms})`,
-        zone
-      );
+      const z = zonedInstant(`Temporal.Instant.fromEpochMilliseconds(${ms})`, zone);
       return { zdt: z.text, differences, shape: z.shape };
     };
     // an Invalid Date comes back as NaN from date-fns, where Temporal throws
@@ -76,11 +55,7 @@ export function defineDateFnsRules(kit: RuleKit) {
     );
 
   /** A rewrite that yields a Date made from `zdt`, which a nested date-fns call can take as it is. */
-  const asDate = (
-    zdt: string,
-    differences: readonly DifferenceId[],
-    shape?: Shape
-  ): Outcome => ({
+  const asDate = (zdt: string, differences: readonly DifferenceId[], shape?: Shape): Outcome => ({
     kind: "rewrite",
     text: `new Date(${epochOf(zdt, shape)})`,
     differences: [...new Set(differences)],
@@ -89,24 +64,16 @@ export function defineDateFnsRules(kit: RuleKit) {
     ...(shape === undefined ? {} : { shape }),
   });
   /** An Instant in the system zone, as a Date. */
-  const instantAsDate = (
-    instant: string,
-    differences: readonly DifferenceId[]
-  ): Outcome => {
+  const instantAsDate = (instant: string, differences: readonly DifferenceId[]): Outcome => {
     const z = zonedInstant(instant, zone);
     return asDate(z.text, differences, z.shape);
   };
 
   /** An options argument the rewrite can ignore: absent, or a literal without the keys given. */
-  function plainOptions(
-    arg: Arg | undefined,
-    keys: readonly string[] = []
-  ): boolean {
+  function plainOptions(arg: Arg | undefined, keys: readonly string[] = []): boolean {
     if (arg === undefined || arg.value.kind === "undefined") return true;
     if (arg.value.kind !== "object") return false;
-    return Object.keys(arg.value.props).every(
-      (k) => keys.includes(k) || k === "in"
-    ) === false
+    return Object.keys(arg.value.props).every((k) => keys.includes(k) || k === "in") === false
       ? false
       : !("in" in arg.value.props);
   }
@@ -127,8 +94,7 @@ export function defineDateFnsRules(kit: RuleKit) {
   function optionsCheck(args: readonly Arg[], index: number): Outcome | null {
     const opts = args[index];
     if (opts === undefined || opts.value.kind === "undefined") return null;
-    if (opts.value.kind !== "object")
-      return none("the options are not a literal");
+    if (opts.value.kind !== "object") return none("the options are not a literal");
     if ("in" in opts.value.props) return inOption();
     return null;
   }
@@ -152,8 +118,7 @@ export function defineDateFnsRules(kit: RuleKit) {
       const [date, ...rest] = ctx.args;
       const r = read(date);
       if (r === null) return unreadable();
-      const o =
-        optionsCheck(ctx.args, 1 + values) ?? apply(ctx, r.zdt, rest, r.shape);
+      const o = optionsCheck(ctx.args, 1 + values) ?? apply(ctx, r.zdt, rest, r.shape);
       if (o === null || o.kind === "none") return o ?? none("not rewritten");
       return {
         ...o,
@@ -163,15 +128,11 @@ export function defineDateFnsRules(kit: RuleKit) {
   }
 
   /** An integer amount: its text, with the difference a dynamic one carries. */
-  function amount(
-    arg: Arg | undefined
-  ): { text: string; differences: DifferenceId[] } | null {
+  function amount(arg: Arg | undefined): { text: string; differences: DifferenceId[] } | null {
     if (arg === undefined) return null;
     const v = arg.value;
     if (v.kind === "number")
-      return Number.isInteger(v.value)
-        ? { text: String(v.value), differences: [] }
-        : null;
+      return Number.isInteger(v.value) ? { text: String(v.value), differences: [] } : null;
     if (v.kind === "dynamic" && v.type === "number")
       return {
         text: arg.text,
@@ -180,9 +141,7 @@ export function defineDateFnsRules(kit: RuleKit) {
     return null;
   }
   const scaled = (a: { text: string }, factor: number) =>
-    /^-?\d+$/.test(a.text)
-      ? String(Number(a.text) * factor)
-      : `${a.text} * ${factor}`;
+    /^-?\d+$/.test(a.text) ? String(Number(a.text) * factor) : `${a.text} * ${factor}`;
 
   // --- add and subtract
 
@@ -210,10 +169,7 @@ export function defineDateFnsRules(kit: RuleKit) {
           const n = amount(rest[0]);
           if (n === null) return none("the amount is not a whole number");
           if (rest.length > 1 && !plainOptions(rest[1])) return inOption();
-          return asDate(
-            `${zdt}.${op}({ ${unit}: ${scaled(n, factor)} })`,
-            n.differences
-          );
+          return asDate(`${zdt}.${op}({ ${unit}: ${scaled(n, factor)} })`, n.differences);
         },
         { values: 1 }
       );
@@ -228,38 +184,23 @@ export function defineDateFnsRules(kit: RuleKit) {
       `\`.${op}({ years, months, weeks, days, hours, minutes, seconds })\` from a duration literal (exact for whole amounts; months with days differ: date-fns-dst-steps)`,
       (ctx, zdt, rest, shape) => {
         const [duration, opts] = rest;
-        if (duration?.value.kind !== "object")
-          return none("the duration is not an object literal");
+        if (duration?.value.kind !== "object") return none("the duration is not an object literal");
         if (!plainOptions(opts)) return inOption();
         const entries: string[] = [];
         const differences: DifferenceId[] = [];
         const signs = new Set<number>();
         for (const [key, value] of Object.entries(duration.value.props)) {
-          if (
-            ![
-              "years",
-              "months",
-              "weeks",
-              "days",
-              "hours",
-              "minutes",
-              "seconds",
-            ].includes(key)
-          )
+          if (!["years", "months", "weeks", "days", "hours", "minutes", "seconds"].includes(key))
             return none(`the duration field ${key} has no counterpart`);
           const n = amount(value);
-          if (n === null)
-            return none(`the amount of ${key} is not a whole number`);
-          if (/^-?\d+$/.test(n.text) && Number(n.text) !== 0)
-            signs.add(Math.sign(Number(n.text)));
+          if (n === null) return none(`the amount of ${key} is not a whole number`);
+          if (/^-?\d+$/.test(n.text) && Number(n.text) !== 0) signs.add(Math.sign(Number(n.text)));
           entries.push(`${key}: ${n.text}`);
           differences.push(...n.differences);
         }
         // date-fns adds each field in turn; a Temporal duration takes one sign for all of them
         if (signs.size > 1)
-          return none(
-            "the duration mixes signs, which a Temporal duration cannot"
-          );
+          return none("the duration mixes signs, which a Temporal duration cannot");
         // an empty duration is the date itself, where Temporal's add({}) throws
         if (entries.length === 0) return asDate(zdt, differences, shape);
         // date-fns adds the months, then the days: a skipped time in between shifts the result
@@ -302,9 +243,7 @@ export function defineDateFnsRules(kit: RuleKit) {
       (ctx, zdt) => asDate(withFields(zdt, timeEnds[unit], ctx.quote), [])
     );
   }
-  dated("startOfDay", "`.startOfDay()` (exact)", (ctx, zdt) =>
-    asDate(`${zdt}.startOfDay()`, [])
-  );
+  dated("startOfDay", "`.startOfDay()` (exact)", (ctx, zdt) => asDate(`${zdt}.startOfDay()`, []));
   dated(
     "endOfDay",
     '`.with({ hour: 23, minute: 59, ... }, { offset: "ignore" })` (exact)',
@@ -313,54 +252,33 @@ export function defineDateFnsRules(kit: RuleKit) {
   dated(
     "startOfMonth",
     "`.toPlainDate().with({ day: 1 }).toZonedDateTime(zone)` (exact)",
-    (ctx, zdt) =>
-      asDate(startOfDate(`${zdt}.toPlainDate().with({ day: 1 })`), [])
+    (ctx, zdt) => asDate(startOfDate(`${zdt}.toPlainDate().with({ day: 1 })`), [])
   );
   dated(
     "endOfMonth",
     '`.with({ day: x.daysInMonth, hour: 23, ... }, { offset: "ignore" })` (exact)',
     (ctx, zdt) =>
-      asDate(
-        withFields(
-          zdt,
-          `day: ${zdt}.daysInMonth, ${endOfDayFields}`,
-          ctx.quote
-        ),
-        []
-      )
+      asDate(withFields(zdt, `day: ${zdt}.daysInMonth, ${endOfDayFields}`, ctx.quote), [])
   );
   dated(
     "lastDayOfMonth",
     "`.toPlainDate().with({ day: x.daysInMonth }).toZonedDateTime(zone)` (exact)",
-    (ctx, zdt) =>
-      asDate(
-        startOfDate(`${zdt}.toPlainDate().with({ day: ${zdt}.daysInMonth })`),
-        []
-      )
+    (ctx, zdt) => asDate(startOfDate(`${zdt}.toPlainDate().with({ day: ${zdt}.daysInMonth })`), [])
   );
   dated(
     "startOfYear",
     "`.toPlainDate().with({ month: 1, day: 1 }).toZonedDateTime(zone)` (exact)",
-    (ctx, zdt) =>
-      asDate(startOfDate(`${zdt}.toPlainDate().with({ month: 1, day: 1 })`), [])
+    (ctx, zdt) => asDate(startOfDate(`${zdt}.toPlainDate().with({ month: 1, day: 1 })`), [])
   );
   dated(
     "endOfYear",
     '`.with({ month: 12, day: 31, hour: 23, ... }, { offset: "ignore" })` (exact)',
-    (ctx, zdt) =>
-      asDate(
-        withFields(zdt, `month: 12, day: 31, ${endOfDayFields}`, ctx.quote),
-        []
-      )
+    (ctx, zdt) => asDate(withFields(zdt, `month: 12, day: 31, ${endOfDayFields}`, ctx.quote), [])
   );
   dated(
     "lastDayOfYear",
     "`.toPlainDate().with({ month: 12, day: 31 }).toZonedDateTime(zone)` (exact)",
-    (ctx, zdt) =>
-      asDate(
-        startOfDate(`${zdt}.toPlainDate().with({ month: 12, day: 31 })`),
-        []
-      )
+    (ctx, zdt) => asDate(startOfDate(`${zdt}.toPlainDate().with({ month: 12, day: 31 })`), [])
   );
   const quarterIndex = (zdt: string) => `Math.floor((${zdt}.month - 1) / 3)`;
   const quarterStart = (zdt: string) => `${quarterIndex(zdt)} * 3 + 1`;
@@ -368,23 +286,14 @@ export function defineDateFnsRules(kit: RuleKit) {
     "startOfQuarter",
     "`.toPlainDate().with({ month: first of the quarter, day: 1 }).toZonedDateTime(zone)` (exact)",
     (ctx, zdt) =>
-      asDate(
-        startOfDate(
-          `${zdt}.toPlainDate().with({ month: ${quarterStart(zdt)}, day: 1 })`
-        ),
-        []
-      )
+      asDate(startOfDate(`${zdt}.toPlainDate().with({ month: ${quarterStart(zdt)}, day: 1 })`), [])
   );
   dated(
     "endOfQuarter",
     '`.with({ month: last of the quarter, day: 31, hour: 23, ... }, { offset: "ignore" })` (exact)',
     (ctx, zdt) =>
       asDate(
-        withFields(
-          zdt,
-          `month: ${quarterStart(zdt)} + 2, day: 31, ${endOfDayFields}`,
-          ctx.quote
-        ),
+        withFields(zdt, `month: ${quarterStart(zdt)} + 2, day: 31, ${endOfDayFields}`, ctx.quote),
         []
       )
   );
@@ -393,9 +302,7 @@ export function defineDateFnsRules(kit: RuleKit) {
     "`.toPlainDate().with({ month: last of the quarter, day: 31 }).toZonedDateTime(zone)` (exact)",
     (ctx, zdt) =>
       asDate(
-        startOfDate(
-          `${zdt}.toPlainDate().with({ month: ${quarterStart(zdt)} + 2, day: 31 })`
-        ),
+        startOfDate(`${zdt}.toPlainDate().with({ month: ${quarterStart(zdt)} + 2, day: 31 })`),
         []
       )
   );
@@ -405,9 +312,7 @@ export function defineDateFnsRules(kit: RuleKit) {
     "`.toPlainDate().with({ year: the decade, month: 1, day: 1 })` (exact)",
     (ctx, zdt) =>
       asDate(
-        startOfDate(
-          `${zdt}.toPlainDate().with({ year: ${decade(zdt)}, month: 1, day: 1 })`
-        ),
+        startOfDate(`${zdt}.toPlainDate().with({ year: ${decade(zdt)}, month: 1, day: 1 })`),
         []
       )
   );
@@ -429,9 +334,7 @@ export function defineDateFnsRules(kit: RuleKit) {
     "`.toPlainDate().with({ year: the decade + 9, month: 12, day: 31 })` (exact)",
     (ctx, zdt) =>
       asDate(
-        startOfDate(
-          `${zdt}.toPlainDate().with({ year: ${decade(zdt)} + 9, month: 12, day: 31 })`
-        ),
+        startOfDate(`${zdt}.toPlainDate().with({ year: ${decade(zdt)} + 9, month: 12, day: 31 })`),
         []
       )
   );
@@ -439,15 +342,11 @@ export function defineDateFnsRules(kit: RuleKit) {
   /** The week start a call uses, from its options literal or date-fns's default, Sunday. */
   function weekStart(ctx: Context, opts: Arg | undefined): number | Outcome {
     if (ctx.facts.settings.has("date-fns:defaultOptions"))
-      return none(
-        "the project calls setDefaultOptions, which may change weekStartsOn"
-      );
+      return none("the project calls setDefaultOptions, which may change weekStartsOn");
     if (opts === undefined || opts.value.kind === "undefined") return 0;
-    if (opts.value.kind !== "object")
-      return none("the options are not a literal");
+    if (opts.value.kind !== "object") return none("the options are not a literal");
     if ("in" in opts.value.props) return inOption();
-    if ("locale" in opts.value.props)
-      return none("a locale sets the week start");
+    if ("locale" in opts.value.props) return none("a locale sets the week start");
     const w = opts.value.props.weekStartsOn;
     if (w === undefined) return 0;
     if (
@@ -493,10 +392,7 @@ export function defineDateFnsRules(kit: RuleKit) {
         const w = iso ? 1 : weekStart(ctx, rest[0]);
         if (typeof w !== "number") return w;
         const end = `${zdt}.toPlainDate().add({ days: 6 - (${daysIntoWeek(zdt, w)}) })`;
-        return asDate(
-          withFields(startOfDate(end), endOfDayFields, ctx.quote),
-          []
-        );
+        return asDate(withFields(startOfDate(end), endOfDayFields, ctx.quote), []);
       }
     );
   }
@@ -512,9 +408,7 @@ export function defineDateFnsRules(kit: RuleKit) {
         if (typeof w !== "number") return w;
         // date-fns sets midnight before moving the date, so a skipped midnight shifts the result
         return asDate(
-          startOfDate(
-            `${zdt}.toPlainDate().add({ days: 6 - (${daysIntoWeek(zdt, w)}) })`
-          ),
+          startOfDate(`${zdt}.toPlainDate().add({ days: 6 - (${daysIntoWeek(zdt, w)}) })`),
           ["date-fns-dst-steps"]
         );
       }
@@ -522,17 +416,10 @@ export function defineDateFnsRules(kit: RuleKit) {
   }
   const isoWeekYearStart = (year: string) =>
     `Temporal.PlainDate.from({ year: ${year}, month: 1, day: 4 })`;
-  dated(
-    "startOfISOWeekYear",
-    "the Monday of the week of January 4 (exact)",
-    (ctx, zdt) => {
-      const jan4 = isoWeekYearStart(`${zdt}.yearOfWeek`);
-      return asDate(
-        startOfDate(`${jan4}.subtract({ days: ${jan4}.dayOfWeek - 1 })`),
-        []
-      );
-    }
-  );
+  dated("startOfISOWeekYear", "the Monday of the week of January 4 (exact)", (ctx, zdt) => {
+    const jan4 = isoWeekYearStart(`${zdt}.yearOfWeek`);
+    return asDate(startOfDate(`${jan4}.subtract({ days: ${jan4}.dayOfWeek - 1 })`), []);
+  });
   dated(
     "endOfISOWeekYear",
     "the Sunday before the next ISO week year, at the end of the day (a skipped midnight differs: date-fns-dst-steps)",
@@ -555,10 +442,9 @@ export function defineDateFnsRules(kit: RuleKit) {
     (ctx, zdt) => {
       const jan4 = isoWeekYearStart(`${zdt}.yearOfWeek + 1`);
       // date-fns steps back a day from the next year's start, which a skipped midnight shifts
-      return asDate(
-        startOfDate(`${jan4}.subtract({ days: ${jan4}.dayOfWeek })`),
-        ["date-fns-dst-steps"]
-      );
+      return asDate(startOfDate(`${jan4}.subtract({ days: ${jan4}.dayOfWeek })`), [
+        "date-fns-dst-steps",
+      ]);
     }
   );
 
@@ -574,17 +460,13 @@ export function defineDateFnsRules(kit: RuleKit) {
     owner,
     "startOfTomorrow",
     "`Temporal.Now.plainDateISO().add({ days: 1 }).toZonedDateTime(zone)` (exact)",
-    (ctx) =>
-      optionsCheck(ctx.args, 0) ??
-      asDate(startOfDate(`${today}.add({ days: 1 })`), [])
+    (ctx) => optionsCheck(ctx.args, 0) ?? asDate(startOfDate(`${today}.add({ days: 1 })`), [])
   );
   staticCall(
     owner,
     "startOfYesterday",
     "`Temporal.Now.plainDateISO().subtract({ days: 1 }).toZonedDateTime(zone)` (exact)",
-    (ctx) =>
-      optionsCheck(ctx.args, 0) ??
-      asDate(startOfDate(`${today}.subtract({ days: 1 })`), [])
+    (ctx) => optionsCheck(ctx.args, 0) ?? asDate(startOfDate(`${today}.subtract({ days: 1 })`), [])
   );
   staticCall(
     owner,
@@ -600,14 +482,7 @@ export function defineDateFnsRules(kit: RuleKit) {
     "tomorrow at 23:59:59.999 (exact)",
     (ctx) =>
       optionsCheck(ctx.args, 0) ??
-      asDate(
-        withFields(
-          startOfDate(`${today}.add({ days: 1 })`),
-          endOfDayFields,
-          ctx.quote
-        ),
-        []
-      )
+      asDate(withFields(startOfDate(`${today}.add({ days: 1 })`), endOfDayFields, ctx.quote), [])
   );
   staticCall(
     owner,
@@ -616,21 +491,14 @@ export function defineDateFnsRules(kit: RuleKit) {
     (ctx) =>
       optionsCheck(ctx.args, 0) ??
       asDate(
-        withFields(
-          startOfDate(`${today}.subtract({ days: 1 })`),
-          endOfDayFields,
-          ctx.quote
-        ),
+        withFields(startOfDate(`${today}.subtract({ days: 1 })`), endOfDayFields, ctx.quote),
         []
       )
   );
 
   // --- getters
 
-  const getters: Record<
-    string,
-    [string, (z: string, shape: Shape | undefined) => string]
-  > = {
+  const getters: Record<string, [string, (z: string, shape: Shape | undefined) => string]> = {
     getYear: ["`.year`", (z) => `${z}.year`],
     getMonth: ["`.month - 1`", (z) => `${z}.month - 1`],
     getDate: ["`.day`", (z) => `${z}.day`],
@@ -651,13 +519,9 @@ export function defineDateFnsRules(kit: RuleKit) {
     getISOWeekYear: ["`.yearOfWeek`", (z) => `${z}.yearOfWeek`],
     getISOWeeksInYear: [
       "the ISO week of December 28 of the ISO week year",
-      (z) =>
-        `Temporal.PlainDate.from({ year: ${z}.yearOfWeek, month: 12, day: 28 }).weekOfYear`,
+      (z) => `Temporal.PlainDate.from({ year: ${z}.yearOfWeek, month: 12, day: 28 }).weekOfYear`,
     ],
-    getDecade: [
-      "`Math.floor(x.year / 10) * 10`",
-      (z) => `Math.floor(${z}.year / 10) * 10`,
-    ],
+    getDecade: ["`Math.floor(x.year / 10) * 10`", (z) => `Math.floor(${z}.year / 10) * 10`],
     getTime: ["`.epochMilliseconds`", (z, shape) => epochOf(z, shape)],
     getUnixTime: [
       "`Math.trunc(x.epochMilliseconds / 1000)`",
@@ -670,9 +534,7 @@ export function defineDateFnsRules(kit: RuleKit) {
         ? rewrite(get(zdt, shape), [], "expression")
         : inOption()
     );
-  dated("isLeapYear", "`.inLeapYear` (exact)", (ctx, zdt) =>
-    rewrite(`${zdt}.inLeapYear`)
-  );
+  dated("isLeapYear", "`.inLeapYear` (exact)", (ctx, zdt) => rewrite(`${zdt}.inLeapYear`));
   dated("isWeekend", "`.dayOfWeek >= 6` (exact)", (ctx, zdt) =>
     rewrite(`${zdt}.dayOfWeek >= 6`, [], "expression")
   );
@@ -723,18 +585,11 @@ export function defineDateFnsRules(kit: RuleKit) {
             : map(n.text)
           : n.text;
         const inRange =
-          /^-?\d+$/.test(n.text) &&
-          Number(n.text) >= range[0] &&
-          Number(n.text) <= range[1];
+          /^-?\d+$/.test(n.text) && Number(n.text) >= range[0] && Number(n.text) <= range[1];
         // setYear keeps a February 29 as March 1 where Temporal clamps it to February 28
         const differences: DifferenceId[] =
-          inRange && name !== "setYear"
-            ? n.differences
-            : [...n.differences, "overflow"];
-        return asDate(
-          withFields(zdt, `${field}: ${value}`, ctx.quote),
-          differences
-        );
+          inRange && name !== "setYear" ? n.differences : [...n.differences, "overflow"];
+        return asDate(withFields(zdt, `${field}: ${value}`, ctx.quote), differences);
       },
       { values: 1 }
     );
@@ -743,8 +598,7 @@ export function defineDateFnsRules(kit: RuleKit) {
     '`.with({ year, month, day, hour, minute, second, millisecond }, { offset: "ignore" })` from a literal (exact for values in range; a year differs: overflow)',
     (ctx, zdt, rest) => {
       const [values, opts] = rest;
-      if (values?.value.kind !== "object")
-        return none("the values are not an object literal");
+      if (values?.value.kind !== "object") return none("the values are not an object literal");
       if (!plainOptions(opts)) return inOption();
       const fields: string[] = [];
       const differences: DifferenceId[] = [];
@@ -758,15 +612,12 @@ export function defineDateFnsRules(kit: RuleKit) {
           seconds: "setSeconds",
           milliseconds: "setMilliseconds",
         }[key];
-        if (setter === undefined)
-          return none(`the field ${key} has no counterpart`);
+        if (setter === undefined) return none(`the field ${key} has no counterpart`);
         const { field, range, map } = setters[setter];
         const n = amount(value);
-        if (n === null)
-          return none(`the value of ${key} is not a whole number`);
+        if (n === null) return none(`the value of ${key} is not a whole number`);
         const literal = /^-?\d+$/.test(n.text);
-        const inRange =
-          literal && Number(n.text) >= range[0] && Number(n.text) <= range[1];
+        const inRange = literal && Number(n.text) >= range[0] && Number(n.text) <= range[1];
         if (!inRange || setter === "setYear") differences.push("overflow");
         differences.push(...n.differences);
         fields.push(
@@ -787,10 +638,10 @@ export function defineDateFnsRules(kit: RuleKit) {
       if (rest.length > 1 && !plainOptions(rest[1])) return inOption();
       const date = `${zdt}.toPlainDate().with({ month: 1, day: 1 }).add({ days: ${n.text} - 1 })`;
       // date-fns goes through the same day of January, whose skipped midnight shifts the time
-      return asDate(
-        `${date}.toPlainDateTime(${zdt}.toPlainTime()).toZonedDateTime(${zone})`,
-        [...n.differences, "date-fns-dst-steps"]
-      );
+      return asDate(`${date}.toPlainDateTime(${zdt}.toPlainTime()).toZonedDateTime(${zone})`, [
+        ...n.differences,
+        "date-fns-dst-steps",
+      ]);
     },
     { values: 1 }
   );
@@ -823,13 +674,8 @@ export function defineDateFnsRules(kit: RuleKit) {
       const w = weekStart(ctx, rest[1]);
       if (typeof w !== "number") return w;
       if (w !== 0)
-        return none(
-          "a week start other than Sunday changes which week the day falls in"
-        );
-      return asDate(
-        `${zdt}.add({ days: ${n.text} - ${zdt}.dayOfWeek % 7 })`,
-        []
-      );
+        return none("a week start other than Sunday changes which week the day falls in");
+      return asDate(`${zdt}.add({ days: ${n.text} - ${zdt}.dayOfWeek % 7 })`, []);
     },
     { values: 1 }
   );
@@ -866,52 +712,32 @@ export function defineDateFnsRules(kit: RuleKit) {
       const b = read(second);
       if (a === null || b === null)
         return unreadable(a === null ? "the first date" : "the second date");
-      const o =
-        optionsCheck(ctx.args, 2) ??
-        apply(ctx, a.zdt, b.zdt, rest, [a.shape, b.shape]);
+      const o = optionsCheck(ctx.args, 2) ?? apply(ctx, a.zdt, b.zdt, rest, [a.shape, b.shape]);
       if (o === null || o.kind === "none") return o ?? none("not rewritten");
       return {
         ...o,
-        differences: [
-          ...new Set([...a.differences, ...b.differences, ...o.differences]),
-        ],
+        differences: [...new Set([...a.differences, ...b.differences, ...o.differences])],
       };
     });
   }
-  const compare = (a: string, b: string) =>
-    `Temporal.ZonedDateTime.compare(${a}, ${b})`;
-  paired(
-    "isBefore",
-    "`Temporal.ZonedDateTime.compare(a, b) < 0` (exact)",
-    (ctx, a, b) => rewrite(`${compare(a, b)} < 0`, [], "expression")
+  const compare = (a: string, b: string) => `Temporal.ZonedDateTime.compare(${a}, ${b})`;
+  paired("isBefore", "`Temporal.ZonedDateTime.compare(a, b) < 0` (exact)", (ctx, a, b) =>
+    rewrite(`${compare(a, b)} < 0`, [], "expression")
   );
-  paired(
-    "isAfter",
-    "`Temporal.ZonedDateTime.compare(a, b) > 0` (exact)",
-    (ctx, a, b) => rewrite(`${compare(a, b)} > 0`, [], "expression")
+  paired("isAfter", "`Temporal.ZonedDateTime.compare(a, b) > 0` (exact)", (ctx, a, b) =>
+    rewrite(`${compare(a, b)} > 0`, [], "expression")
   );
-  paired(
-    "isEqual",
-    "`Temporal.ZonedDateTime.compare(a, b) === 0` (exact)",
-    (ctx, a, b) => rewrite(`${compare(a, b)} === 0`, [], "expression")
+  paired("isEqual", "`Temporal.ZonedDateTime.compare(a, b) === 0` (exact)", (ctx, a, b) =>
+    rewrite(`${compare(a, b)} === 0`, [], "expression")
   );
-  paired(
-    "compareAsc",
-    "`Temporal.ZonedDateTime.compare(a, b)` (exact)",
-    (ctx, a, b) => rewrite(compare(a, b))
+  paired("compareAsc", "`Temporal.ZonedDateTime.compare(a, b)` (exact)", (ctx, a, b) =>
+    rewrite(compare(a, b))
   );
-  paired(
-    "compareDesc",
-    "`Temporal.ZonedDateTime.compare(b, a)` (exact)",
-    (ctx, a, b) => rewrite(compare(b, a))
+  paired("compareDesc", "`Temporal.ZonedDateTime.compare(b, a)` (exact)", (ctx, a, b) =>
+    rewrite(compare(b, a))
   );
-  paired(
-    "isSameDay",
-    "`a.toPlainDate().equals(b.toPlainDate())` (exact)",
-    (ctx, a, b, rest) =>
-      plainOptions(rest[0])
-        ? rewrite(`${a}.toPlainDate().equals(${b}.toPlainDate())`)
-        : inOption()
+  paired("isSameDay", "`a.toPlainDate().equals(b.toPlainDate())` (exact)", (ctx, a, b, rest) =>
+    plainOptions(rest[0]) ? rewrite(`${a}.toPlainDate().equals(${b}.toPlainDate())`) : inOption()
   );
   paired(
     "isSameMonth",
@@ -924,29 +750,21 @@ export function defineDateFnsRules(kit: RuleKit) {
         : inOption()
   );
   paired("isSameYear", "`a.year === b.year` (exact)", (ctx, a, b, rest) =>
+    plainOptions(rest[0]) ? rewrite(`${a}.year === ${b}.year`, [], "expression") : inOption()
+  );
+  paired("isSameQuarter", "the same year and quarter (exact)", (ctx, a, b, rest) =>
     plainOptions(rest[0])
-      ? rewrite(`${a}.year === ${b}.year`, [], "expression")
+      ? rewrite(
+          `${a}.year === ${b}.year && ${quarterIndex(a)} === ${quarterIndex(b)}`,
+          [],
+          "expression"
+        )
       : inOption()
   );
-  paired(
-    "isSameQuarter",
-    "the same year and quarter (exact)",
-    (ctx, a, b, rest) =>
-      plainOptions(rest[0])
-        ? rewrite(
-            `${a}.year === ${b}.year && ${quarterIndex(a)} === ${quarterIndex(b)}`,
-            [],
-            "expression"
-          )
-        : inOption()
-  );
-  paired(
-    "isSameISOWeekYear",
-    "`a.yearOfWeek === b.yearOfWeek` (exact)",
-    (ctx, a, b, rest) =>
-      plainOptions(rest[0])
-        ? rewrite(`${a}.yearOfWeek === ${b}.yearOfWeek`, [], "expression")
-        : inOption()
+  paired("isSameISOWeekYear", "`a.yearOfWeek === b.yearOfWeek` (exact)", (ctx, a, b, rest) =>
+    plainOptions(rest[0])
+      ? rewrite(`${a}.yearOfWeek === ${b}.yearOfWeek`, [], "expression")
+      : inOption()
   );
   const truncated = (z: string, unit: string, q: string) =>
     `${z}.toPlainDateTime().round({ smallestUnit: ${str(unit, q)}, roundingMode: ${str("floor", q)} })`;
@@ -955,15 +773,10 @@ export function defineDateFnsRules(kit: RuleKit) {
     ["isSameMinute", "minute"],
     ["isSameSecond", "second"],
   ] as const)
-    paired(
-      name,
-      `the same wall-clock time to the ${unit} (exact)`,
-      (ctx, a, b, rest) =>
-        plainOptions(rest[0])
-          ? rewrite(
-              `${truncated(a, unit, ctx.quote)}.equals(${truncated(b, unit, ctx.quote)})`
-            )
-          : inOption()
+    paired(name, `the same wall-clock time to the ${unit} (exact)`, (ctx, a, b, rest) =>
+      plainOptions(rest[0])
+        ? rewrite(`${truncated(a, unit, ctx.quote)}.equals(${truncated(b, unit, ctx.quote)})`)
+        : inOption()
     );
   for (const [name, iso] of [
     ["isSameWeek", false],
@@ -979,12 +792,10 @@ export function defineDateFnsRules(kit: RuleKit) {
     "`compare(start, x) <= 0 && compare(x, end) <= 0`, either way round (exact)",
     (ctx, zdt, rest) => {
       const interval = rest[0];
-      if (interval?.value.kind !== "object")
-        return none("the interval is not an object literal");
+      if (interval?.value.kind !== "object") return none("the interval is not an object literal");
       const s = read(interval.value.props.start);
       const e = read(interval.value.props.end);
-      if (s === null || e === null)
-        return unreadable("the interval's start or end");
+      if (s === null || e === null) return unreadable("the interval's start or end");
       if (rest.length > 1 && !plainOptions(rest[1])) return inOption();
       const within = (lo: string, hi: string) =>
         `${compare(lo, zdt)} <= 0 && ${compare(zdt, hi)} <= 0`;
@@ -1001,22 +812,18 @@ export function defineDateFnsRules(kit: RuleKit) {
   dated(
     "isPast",
     "`x.epochMilliseconds < Temporal.Now.instant().epochMilliseconds` (exact)",
-    (ctx, zdt, rest, shape) =>
-      rewrite(`${epochOf(zdt, shape)} < ${nowMs}`, [], "expression")
+    (ctx, zdt, rest, shape) => rewrite(`${epochOf(zdt, shape)} < ${nowMs}`, [], "expression")
   );
   dated(
     "isFuture",
     "`x.epochMilliseconds > Temporal.Now.instant().epochMilliseconds` (exact)",
-    (ctx, zdt, rest, shape) =>
-      rewrite(`${epochOf(zdt, shape)} > ${nowMs}`, [], "expression")
+    (ctx, zdt, rest, shape) => rewrite(`${epochOf(zdt, shape)} > ${nowMs}`, [], "expression")
   );
   dated(
     "isToday",
     "`.toPlainDate().equals(Temporal.Now.plainDateISO())` (exact)",
     (ctx, zdt, rest) =>
-      plainOptions(rest[0])
-        ? rewrite(`${zdt}.toPlainDate().equals(${today})`)
-        : inOption()
+      plainOptions(rest[0]) ? rewrite(`${zdt}.toPlainDate().equals(${today})`) : inOption()
   );
   dated(
     "isTomorrow",
@@ -1034,50 +841,34 @@ export function defineDateFnsRules(kit: RuleKit) {
         ? rewrite(`${zdt}.toPlainDate().equals(${today}.subtract({ days: 1 }))`)
         : inOption()
   );
-  dated(
-    "isThisMonth",
-    "the same year and month as today (exact)",
-    (ctx, zdt, rest) =>
-      plainOptions(rest[0])
-        ? rewrite(
-            `${zdt}.toPlainDate().toPlainYearMonth().equals(${today}.toPlainYearMonth())`
-          )
-        : inOption()
+  dated("isThisMonth", "the same year and month as today (exact)", (ctx, zdt, rest) =>
+    plainOptions(rest[0])
+      ? rewrite(`${zdt}.toPlainDate().toPlainYearMonth().equals(${today}.toPlainYearMonth())`)
+      : inOption()
   );
-  dated(
-    "isThisYear",
-    "`.year === Temporal.Now.plainDateISO().year` (exact)",
-    (ctx, zdt, rest) =>
-      plainOptions(rest[0])
-        ? rewrite(`${zdt}.year === ${today}.year`, [], "expression")
-        : inOption()
+  dated("isThisYear", "`.year === Temporal.Now.plainDateISO().year` (exact)", (ctx, zdt, rest) =>
+    plainOptions(rest[0]) ? rewrite(`${zdt}.year === ${today}.year`, [], "expression") : inOption()
   );
-  dated(
-    "isThisQuarter",
-    "the same year and quarter as today (exact)",
-    (ctx, zdt, rest) =>
-      plainOptions(rest[0])
-        ? rewrite(
-            `${zdt}.year === ${today}.year && ${quarterIndex(zdt)} === ${quarterIndex(today)}`,
-            [],
-            "expression"
-          )
-        : inOption()
+  dated("isThisQuarter", "the same year and quarter as today (exact)", (ctx, zdt, rest) =>
+    plainOptions(rest[0])
+      ? rewrite(
+          `${zdt}.year === ${today}.year && ${quarterIndex(zdt)} === ${quarterIndex(today)}`,
+          [],
+          "expression"
+        )
+      : inOption()
   );
   for (const [name, unit] of [
     ["isThisHour", "hour"],
     ["isThisMinute", "minute"],
     ["isThisSecond", "second"],
   ] as const)
-    dated(
-      name,
-      `the same wall-clock ${unit} as now (exact)`,
-      (ctx, zdt, rest) =>
-        plainOptions(rest[0])
-          ? rewrite(
-              `${truncated(zdt, unit, ctx.quote)}.equals(${truncated("Temporal.Now.zonedDateTimeISO()", unit, ctx.quote)})`
-            )
-          : inOption()
+    dated(name, `the same wall-clock ${unit} as now (exact)`, (ctx, zdt, rest) =>
+      plainOptions(rest[0])
+        ? rewrite(
+            `${truncated(zdt, unit, ctx.quote)}.equals(${truncated("Temporal.Now.zonedDateTimeISO()", unit, ctx.quote)})`
+          )
+        : inOption()
     );
   for (const [name, iso] of [
     ["isThisWeek", false],
@@ -1101,17 +892,12 @@ export function defineDateFnsRules(kit: RuleKit) {
   );
   /** The rounding of date-fns's time differences: truncation unless the options say otherwise. */
   function rounding(opts: Arg | undefined): string | Outcome {
-    if (opts === undefined || opts.value.kind === "undefined")
-      return "Math.trunc";
-    if (opts.value.kind !== "object")
-      return none("the options are not a literal");
+    if (opts === undefined || opts.value.kind === "undefined") return "Math.trunc";
+    if (opts.value.kind !== "object") return none("the options are not a literal");
     if ("in" in opts.value.props) return inOption();
     const m = opts.value.props.roundingMethod;
     if (m === undefined) return "Math.trunc";
-    if (
-      m.value.kind === "string" &&
-      ["trunc", "round", "floor", "ceil"].includes(m.value.value)
-    )
+    if (m.value.kind === "string" && ["trunc", "round", "floor", "ceil"].includes(m.value.value))
       return `Math.${m.value.value}`;
     return none("roundingMethod is not a literal");
   }
@@ -1146,20 +932,11 @@ export function defineDateFnsRules(kit: RuleKit) {
     "`(a.year - b.year) * 12 + a.month - b.month` (exact)",
     (ctx, a, b, rest) =>
       plainOptions(rest[0])
-        ? rewrite(
-            `(${a}.year - ${b}.year) * 12 + ${a}.month - ${b}.month`,
-            [],
-            "expression"
-          )
+        ? rewrite(`(${a}.year - ${b}.year) * 12 + ${a}.month - ${b}.month`, [], "expression")
         : inOption()
   );
-  paired(
-    "differenceInCalendarYears",
-    "`a.year - b.year` (exact)",
-    (ctx, a, b, rest) =>
-      plainOptions(rest[0])
-        ? rewrite(`${a}.year - ${b}.year`, [], "expression")
-        : inOption()
+  paired("differenceInCalendarYears", "`a.year - b.year` (exact)", (ctx, a, b, rest) =>
+    plainOptions(rest[0]) ? rewrite(`${a}.year - ${b}.year`, [], "expression") : inOption()
   );
   paired(
     "differenceInCalendarQuarters",
@@ -1185,19 +962,15 @@ export function defineDateFnsRules(kit: RuleKit) {
     ["differenceInCalendarWeeks", false],
     ["differenceInCalendarISOWeeks", true],
   ] as const)
-    paired(
-      name,
-      "the days between the two week starts, in weeks (exact)",
-      (ctx, a, b, rest) => {
-        const w = iso ? 1 : weekStart(ctx, rest[0]);
-        if (typeof w !== "number") return w;
-        return rewrite(
-          `${weekStartDate(a, w)}.since(${weekStartDate(b, w)}).days / 7`,
-          [],
-          "expression"
-        );
-      }
-    );
+    paired(name, "the days between the two week starts, in weeks (exact)", (ctx, a, b, rest) => {
+      const w = iso ? 1 : weekStart(ctx, rest[0]);
+      if (typeof w !== "number") return w;
+      return rewrite(
+        `${weekStartDate(a, w)}.since(${weekStartDate(b, w)}).days / 7`,
+        [],
+        "expression"
+      );
+    });
   // the whole-unit differences: date-fns compares wall clocks after moving an endpoint by whole
   // days, months or years with Date's setters, Temporal's since counts the units; they differ at
   // month ends and in the hours around a DST change
@@ -1207,10 +980,7 @@ export function defineDateFnsRules(kit: RuleKit) {
     '`a.since(b, { largestUnit: "days" }).days` (differs around DST changes: date-fns-whole-units)',
     (ctx, a, b, rest) =>
       plainOptions(rest[0])
-        ? rewrite(
-            `${a}.since(${b}, { largestUnit: ${str("days", ctx.quote)} }).days`,
-            wholeUnits
-          )
+        ? rewrite(`${a}.since(${b}, { largestUnit: ${str("days", ctx.quote)} }).days`, wholeUnits)
         : inOption()
   );
   paired(
@@ -1255,10 +1025,7 @@ export function defineDateFnsRules(kit: RuleKit) {
     '`a.since(b, { largestUnit: "years" }).years` (differs around DST changes: date-fns-whole-units)',
     (ctx, a, b, rest) =>
       plainOptions(rest[0])
-        ? rewrite(
-            `${a}.since(${b}, { largestUnit: ${str("years", ctx.quote)} }).years`,
-            wholeUnits
-          )
+        ? rewrite(`${a}.since(${b}, { largestUnit: ${str("years", ctx.quote)} }).years`, wholeUnits)
         : inOption()
   );
 
@@ -1277,14 +1044,8 @@ export function defineDateFnsRules(kit: RuleKit) {
       if (v.kind === "string") {
         try {
           if (isoDate.test(v.value) && temporal().PlainDate.from(v.value))
-            return asDate(
-              startOfDate(`Temporal.PlainDate.from(${input.text})`),
-              []
-            );
-          if (
-            isoWallClock.test(v.value) &&
-            temporal().PlainDateTime.from(v.value)
-          )
+            return asDate(startOfDate(`Temporal.PlainDate.from(${input.text})`), []);
+          if (isoWallClock.test(v.value) && temporal().PlainDateTime.from(v.value))
             return asDate(
               `Temporal.PlainDateTime.from(${input.text}).toZonedDateTime(${zone})`,
               []
@@ -1317,8 +1078,7 @@ export function defineDateFnsRules(kit: RuleKit) {
           `${zdt}.toString({ smallestUnit: ${str("second", q)}, timeZoneName: ${str("never", q)} })`,
           ["iso-format"]
         );
-      if (opts.value.kind !== "object")
-        return none("the options are not a literal");
+      if (opts.value.kind !== "object") return none("the options are not a literal");
       if ("in" in opts.value.props) return inOption();
       const format = opts.value.props.format;
       if (
@@ -1328,11 +1088,7 @@ export function defineDateFnsRules(kit: RuleKit) {
         return none("the basic format has no Temporal counterpart");
       const rep = opts.value.props.representation;
       const r =
-        rep === undefined
-          ? "complete"
-          : rep.value.kind === "string"
-            ? rep.value.value
-            : null;
+        rep === undefined ? "complete" : rep.value.kind === "string" ? rep.value.value : null;
       if (r === "complete")
         return rewrite(
           `${zdt}.toString({ smallestUnit: ${str("second", q)}, timeZoneName: ${str("never", q)} })`,
@@ -1355,30 +1111,20 @@ export function defineDateFnsRules(kit: RuleKit) {
       const q = ctx.quote;
       const opts = rest[0];
       const rep = option(opts, "representation");
-      if (
-        opts !== undefined &&
-        opts.value.kind !== "undefined" &&
-        opts.value.kind !== "object"
-      )
+      if (opts !== undefined && opts.value.kind !== "undefined" && opts.value.kind !== "object")
         return none("the options are not a literal");
       if (option(opts, "format") !== undefined)
         return none("the basic format has no Temporal counterpart");
       if (option(opts, "in") !== undefined) return inOption();
       const r =
-        rep === undefined
-          ? "complete"
-          : rep.value.kind === "string"
-            ? rep.value.value
-            : null;
+        rep === undefined ? "complete" : rep.value.kind === "string" ? rep.value.value : null;
       if (r === "complete")
         return rewrite(
           `${zdt}.toPlainDateTime().toString({ smallestUnit: ${str("second", q)} }).replace(${str("T", q)}, ${str(" ", q)})`
         );
       if (r === "date") return rewrite(`${zdt}.toPlainDate().toString()`);
       if (r === "time")
-        return rewrite(
-          `${zdt}.toPlainTime().toString({ smallestUnit: ${str("second", q)} })`
-        );
+        return rewrite(`${zdt}.toPlainTime().toString({ smallestUnit: ${str("second", q)} })`);
       return none("representation is not a literal");
     }
   );
@@ -1395,18 +1141,12 @@ export function defineDateFnsRules(kit: RuleKit) {
       )
         return none("the options are not a literal");
       if (option(rest[0], "in") !== undefined) return inOption();
-      if (
-        digits === undefined ||
-        (digits.value.kind === "number" && digits.value.value === 0)
-      )
+      if (digits === undefined || (digits.value.kind === "number" && digits.value.value === 0))
         return rewrite(
           `${zdt}.toString({ smallestUnit: ${str("second", q)}, timeZoneName: ${str("never", q)} })`,
           ["iso-format", "date-fns-years"]
         );
-      if (
-        digits.value.kind === "number" &&
-        [1, 2, 3].includes(digits.value.value)
-      )
+      if (digits.value.kind === "number" && [1, 2, 3].includes(digits.value.value))
         return rewrite(
           `${zdt}.toString({ fractionalSecondDigits: ${digits.value.value}, timeZoneName: ${str("never", q)} })`,
           ["iso-format", "date-fns-years"]
@@ -1418,9 +1158,7 @@ export function defineDateFnsRules(kit: RuleKit) {
     "formatRFC7231",
     "`new Date(x.epochMilliseconds).toUTCString()` (differs before the year 1000: date-fns-years)",
     (ctx, zdt, rest, shape) =>
-      rewrite(`new Date(${epochOf(zdt, shape)}).toUTCString()`, [
-        "date-fns-years",
-      ])
+      rewrite(`new Date(${epochOf(zdt, shape)}).toUTCString()`, ["date-fns-years"])
   );
   const fixedFormats = (q: string): Record<string, (z: string) => string> => ({
     "yyyy-MM-dd": (z) => `${z}.toPlainDate().toString()`,
@@ -1428,10 +1166,8 @@ export function defineDateFnsRules(kit: RuleKit) {
       `${z}.toPlainDateTime().toString({ smallestUnit: ${str("second", q)} })`,
     "yyyy-MM-dd HH:mm:ss": (z) =>
       `${z}.toPlainDateTime().toString({ smallestUnit: ${str("second", q)} }).replace(${str("T", q)}, ${str(" ", q)})`,
-    "HH:mm": (z) =>
-      `${z}.toPlainTime().toString({ smallestUnit: ${str("minute", q)} })`,
-    "HH:mm:ss": (z) =>
-      `${z}.toPlainTime().toString({ smallestUnit: ${str("second", q)} })`,
+    "HH:mm": (z) => `${z}.toPlainTime().toString({ smallestUnit: ${str("minute", q)} })`,
+    "HH:mm:ss": (z) => `${z}.toPlainTime().toString({ smallestUnit: ${str("second", q)} })`,
     "HH:mm:ss.SSS": (z) =>
       `${z}.toPlainTime().toString({ smallestUnit: ${str("millisecond", q)} })`,
   });
@@ -1441,21 +1177,15 @@ export function defineDateFnsRules(kit: RuleKit) {
       "`.toPlainDate()`, `.toPlainDateTime()` or `.toPlainTime()` and `.toString(...)` for a few fixed patterns (date patterns differ: date-fns-years); other patterns: none",
       (ctx, zdt, rest) => {
         const [pattern, opts] = rest;
-        if (pattern?.value.kind !== "string")
-          return none("the pattern is not a literal");
+        if (pattern?.value.kind !== "string") return none("the pattern is not a literal");
         if (opts !== undefined && opts.value.kind !== "undefined")
-          return none(
-            "format options (locale, weekStartsOn, in) are not supported"
-          );
+          return none("format options (locale, weekStartsOn, in) are not supported");
         const text = fixedFormats(ctx.quote)[pattern.value.value];
         if (text === undefined)
           return none(
             "Temporal has no token-based formatter; use toLocaleString or Intl.DateTimeFormat"
           );
-        return rewrite(
-          text(zdt),
-          pattern.value.value.startsWith("HH") ? [] : ["date-fns-years"]
-        );
+        return rewrite(text(zdt), pattern.value.value.startsWith("HH") ? [] : ["date-fns-years"]);
       },
       { values: 1 }
     );
@@ -1477,12 +1207,10 @@ export function defineDateFnsRules(kit: RuleKit) {
     "`Temporal.Instant.fromEpochMilliseconds(s * 1000)` in the system zone",
     (ctx) => {
       const [s, ...rest] = ctx.args;
-      if (rest.length > 0)
-        return none("fromUnixTime with a context argument is not supported");
+      if (rest.length > 0) return none("fromUnixTime with a context argument is not supported");
       if (s === undefined) return none("fromUnixTime takes a number");
       if (s.value.kind === "number")
-        return Number.isFinite(s.value.value) &&
-          Math.abs(s.value.value) <= 8.64e12
+        return Number.isFinite(s.value.value) && Math.abs(s.value.value) <= 8.64e12
           ? instantAsDate(
               `Temporal.Instant.fromEpochMilliseconds(${Math.trunc(s.value.value * 1000)})`,
               []
@@ -1513,10 +1241,7 @@ export function defineDateFnsRules(kit: RuleKit) {
       if (n === null || !/^[0-6]$/.test(n.text))
         return none("the day is not a literal from 0 to 6");
       if (rest.length > 1 && !plainOptions(rest[1])) return inOption();
-      return asDate(
-        `${zdt}.add({ days: ((${n.text} - ${zdt}.dayOfWeek % 7 + 6) % 7) + 1 })`,
-        []
-      );
+      return asDate(`${zdt}.add({ days: ((${n.text} - ${zdt}.dayOfWeek % 7 + 6) % 7) + 1 })`, []);
     },
     { values: 1 }
   );
@@ -1536,26 +1261,17 @@ export function defineDateFnsRules(kit: RuleKit) {
     { values: 1 }
   );
   for (const [day, n] of Object.entries(weekdays)) {
-    dated(
-      `next${day}`,
-      `the next ${day}, \`.add({ days })\` (exact)`,
-      (ctx, zdt, rest) =>
-        plainOptions(rest[0])
-          ? asDate(
-              `${zdt}.add({ days: ((${n} - ${zdt}.dayOfWeek % 7 + 6) % 7) + 1 })`,
-              []
-            )
-          : inOption()
+    dated(`next${day}`, `the next ${day}, \`.add({ days })\` (exact)`, (ctx, zdt, rest) =>
+      plainOptions(rest[0])
+        ? asDate(`${zdt}.add({ days: ((${n} - ${zdt}.dayOfWeek % 7 + 6) % 7) + 1 })`, [])
+        : inOption()
     );
     dated(
       `previous${day}`,
       `the previous ${day}, \`.subtract({ days })\` (exact)`,
       (ctx, zdt, rest) =>
         plainOptions(rest[0])
-          ? asDate(
-              `${zdt}.subtract({ days: ((${zdt}.dayOfWeek % 7 - ${n} + 6) % 7) + 1 })`,
-              []
-            )
+          ? asDate(`${zdt}.subtract({ days: ((${zdt}.dayOfWeek % 7 - ${n} + 6) % 7) + 1 })`, [])
           : inOption()
     );
   }

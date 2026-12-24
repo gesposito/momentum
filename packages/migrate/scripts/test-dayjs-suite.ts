@@ -13,14 +13,7 @@
 //
 // The rewritten copy stays in packages/dayjs/.rewritten for inspection.
 
-import {
-  cpSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { API } from "typescript/unstable/async";
 import { analyze, defaultModules, selectRewrites } from "../src/analyze.js";
@@ -32,9 +25,7 @@ const root = join(import.meta.dir, "../../..");
 const suite = join(root, "packages/dayjs");
 const work = join(suite, ".rewritten");
 const zones =
-  process.argv.length > 2
-    ? process.argv.slice(2)
-    : ["America/New_York", "Pacific/Auckland"];
+  process.argv.length > 2 ? process.argv.slice(2) : ["America/New_York", "Pacific/Auckland"];
 const resolveFrom = (specifier: string) => Bun.resolveSync(specifier, root);
 
 /** Copies the suite into dayjs/.rewritten and applies the exact rewrites, file by file. */
@@ -53,9 +44,7 @@ async function rewriteCopy(): Promise<{
     "// temporal-polyfill's Temporal.Now follows MockDate, as Day.js does; native Temporal.Now would not\n" +
       'globalThis.Temporal = require("temporal-polyfill/implementation").Temporal;\n'
   );
-  const tests = [
-    ...new Bun.Glob("**/*.js").scanSync({ cwd: join(work, "test") }),
-  ].sort();
+  const tests = [...new Bun.Glob("**/*.js").scanSync({ cwd: join(work, "test") })].sort();
   // one project per file; the dayjs entry points resolve to the vendored types and internals
   const configs = tests.map((t, i) => {
     const config = join(work, ".tsconfigs", `${i}.json`);
@@ -91,8 +80,7 @@ async function rewriteCopy(): Promise<{
   try {
     for (const [i, t] of tests.entries()) {
       const project = snapshot.getProject(configs[i]);
-      if (project === undefined)
-        throw new Error(`TypeScript could not load ${configs[i]}`);
+      if (project === undefined) throw new Error(`TypeScript could not load ${configs[i]}`);
       const path = join(work, "test", t);
       const loaded: LoadedProject = {
         api,
@@ -113,9 +101,7 @@ async function rewriteCopy(): Promise<{
           files++;
         }
       }
-      rewrites += uses.filter(
-        (u) => u.kind !== "implicit" && u.kind !== "escape"
-      ).length;
+      rewrites += uses.filter((u) => u.kind !== "implicit" && u.kind !== "escape").length;
     }
   } finally {
     await api.close();
@@ -131,16 +117,8 @@ interface Run {
 }
 
 /** Runs the suite under `testsRoot` in a zone, or only the files given (relative to it). */
-function runJest(
-  zone: string,
-  testsRoot: string,
-  rewritten: boolean,
-  only: string[] = []
-): Run {
-  const output = join(
-    work,
-    `${rewritten ? "after" : "before"}-${zone.replace("/", "_")}.json`
-  );
+function runJest(zone: string, testsRoot: string, rewritten: boolean, only: string[] = []): Run {
+  const output = join(work, `${rewritten ? "after" : "before"}-${zone.replace("/", "_")}.json`);
   const config = {
     rootDir: suite,
     roots: [testsRoot],
@@ -163,9 +141,7 @@ function runJest(
       "^dayjs/esm/(.*)$": join(suite, "src/$1.js"),
     },
     // temporal-polyfill ships ESM only; babel turns it into CJS for Jest's module system
-    transformIgnorePatterns: [
-      "/node_modules/(?!temporal-polyfill|temporal-spec|temporal-utils)",
-    ],
+    transformIgnorePatterns: ["/node_modules/(?!temporal-polyfill|temporal-spec|temporal-utils)"],
     setupFiles: rewritten ? [join(work, "setup.cjs")] : [],
   };
   const result = Bun.spawnSync(
@@ -176,9 +152,7 @@ function runJest(
       "--json",
       `--outputFile=${output}`,
       // Jest takes path patterns: the files' full paths, escaped
-      ...only.map((f) =>
-        join(testsRoot, f).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-      ),
+      ...only.map((f) => join(testsRoot, f).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
     ],
     {
       cwd: root,
@@ -203,8 +177,7 @@ function runJest(
     }
     for (const a of file.assertionResults) {
       statuses.set(`${name} > ${a.fullName}`, a.status);
-      if (a.failureMessages?.length)
-        failures.set(`${name} > ${a.fullName}`, a.failureMessages[0]);
+      if (a.failureMessages?.length) failures.set(`${name} > ${a.fullName}`, a.failureMessages[0]);
     }
   }
   return { statuses, failures };
@@ -221,10 +194,7 @@ for (const zone of zones) {
   const afterPassed = passed(after.statuses);
   const afterSize = after.statuses.size;
   let regressions = [...before]
-    .filter(
-      ([test, status]) =>
-        status === "passed" && after.statuses.get(test) !== "passed"
-    )
+    .filter(([test, status]) => status === "passed" && after.statuses.get(test) !== "passed")
     .map(([test]) => test);
   // Some tests depend on the millisecond they start at: badMutable's "Add" freezes the real clock,
   // and Day.js's add(1, "date") adds a millisecond where moment's adds nothing, which format()
@@ -232,16 +202,10 @@ for (const zone of zones) {
   // run again, twice at most: a regression fails every time.
   const flaky: string[] = [];
   for (let retry = 0; retry < 2 && regressions.length > 0; retry++) {
-    const files = [
-      ...new Set(regressions.map((test) => test.slice(0, test.indexOf(" > ")))),
-    ];
+    const files = [...new Set(regressions.map((test) => test.slice(0, test.indexOf(" > "))))];
     after = runJest(zone, join(work, "test"), true, files);
-    flaky.push(
-      ...regressions.filter((test) => after.statuses.get(test) === "passed")
-    );
-    regressions = regressions.filter(
-      (test) => after.statuses.get(test) !== "passed"
-    );
+    flaky.push(...regressions.filter((test) => after.statuses.get(test) === "passed"));
+    regressions = regressions.filter((test) => after.statuses.get(test) !== "passed");
   }
   console.log(
     `${zone.padEnd(20)} ${passed(before)} of ${before.size} tests pass before the rewrites, ` +
@@ -253,16 +217,11 @@ for (const zone of zones) {
   for (const test of regressions) {
     console.log(`  ${test}`);
     const message = after.failures.get(test);
-    if (message)
-      console.log(
-        message.split("\n").slice(0, 8).join("\n").replace(/^/gm, "    ")
-      );
+    if (message) console.log(message.split("\n").slice(0, 8).join("\n").replace(/^/gm, "    "));
   }
   if (regressions.length > 0) failed = true;
 }
 console.log(
-  failed
-    ? "FAILED: the rewrites break tests that passed"
-    : "OK: every passing test still passes"
+  failed ? "FAILED: the rewrites break tests that passed" : "OK: every passing test still passes"
 );
 process.exit(failed ? 1 : 0);

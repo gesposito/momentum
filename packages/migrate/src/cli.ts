@@ -14,11 +14,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { analyze, defaultModules, selectRewrites, verdict } from "./analyze.js";
-import {
-  differenceIds,
-  differences,
-  type DifferenceId,
-} from "./differences.js";
+import { differenceIds, differences, type DifferenceId } from "./differences.js";
 import { loadProject } from "./project.js";
 import { renderFile } from "./render.js";
 import { jsonReport, textReport } from "./report.js";
@@ -53,17 +49,12 @@ function acceptedDifferences(value: string | undefined): Set<DifferenceId> {
     .filter(Boolean);
   for (const id of ids)
     if (!(id in differences))
-      throw new Error(
-        `unknown difference "${id}"; see \`bun migrate/cli.ts rules\``
-      );
+      throw new Error(`unknown difference "${id}"; see \`bun migrate/cli.ts rules\``);
   return new Set(ids as DifferenceId[]);
 }
 
 function rulesText(): string {
-  const lines = [
-    "Rules (momentum, Luxon, Day.js or date-fns member -> native replacement):",
-    "",
-  ];
+  const lines = ["Rules (momentum, Luxon, Day.js or date-fns member -> native replacement):", ""];
   for (const rule of allRules().sort((a, b) =>
     `${a.owner}${a.name}`.localeCompare(`${b.owner}${b.name}`)
   ))
@@ -72,20 +63,12 @@ function rulesText(): string {
     );
   lines.push("", "Documented differences (accept with --accept=id,...):", "");
   for (const id of differenceIds)
-    lines.push(
-      `  ${id}: ${differences[id].summary}`,
-      `      ${differences[id].detail}`
-    );
+    lines.push(`  ${id}: ${differences[id].summary}`, `      ${differences[id].detail}`);
   return lines.join("\n");
 }
 
 /** A unified diff of one file's rewrite, from the system's diff. */
-function diff(
-  path: string,
-  before: string,
-  after: string,
-  label: string
-): string {
+function diff(path: string, before: string, after: string, label: string): string {
   const temp = mkdtempSync(join(tmpdir(), "momentum-migrate-diff-"));
   try {
     const a = join(temp, "before");
@@ -122,8 +105,7 @@ async function main(): Promise<number> {
     if (command === "check") {
       if (options.has("json"))
         console.log(JSON.stringify(jsonReport(analysis, v, accepted), null, 2));
-      else
-        console.log(textReport(analysis, v, accepted, options.has("verbose")));
+      else console.log(textReport(analysis, v, accepted, options.has("verbose")));
       return v.fullSwitch ? 0 : 1;
     }
 
@@ -134,17 +116,13 @@ async function main(): Promise<number> {
       if (after !== file.sourceFile.text)
         changed.push({ path: file.path, before: file.sourceFile.text, after });
     }
-    const rewritten = uses.filter(
-      (u) => u.kind !== "implicit" && u.kind !== "escape"
-    ).length;
+    const rewritten = uses.filter((u) => u.kind !== "implicit" && u.kind !== "escape").length;
     console.log(
       `${whole ? "Whole project" : "Self-contained expressions and local constants only"}: ${rewritten} rewrites in ${changed.length} files.`
     );
     if (options.has("dry-run")) {
       for (const c of changed)
-        console.log(
-          diff(c.path, c.before, c.after, relative(analysis.root, c.path))
-        );
+        console.log(diff(c.path, c.before, c.after, relative(analysis.root, c.path)));
       return 0;
     }
     if (changed.length === 0) return v.fullSwitch ? 0 : 1;
@@ -168,13 +146,9 @@ async function main(): Promise<number> {
       }
     }
     if (newErrors > 0)
-      console.error(
-        "\nThe rewrites type-check worse than the original; see the errors above."
-      );
+      console.error("\nThe rewrites type-check worse than the original; see the errors above.");
     const after = await analyze({ ...loaded, project }, modules);
-    console.log(
-      `\n${textReport(after, verdict(after, accepted), accepted, false)}`
-    );
+    console.log(`\n${textReport(after, verdict(after, accepted), accepted, false)}`);
     return newErrors > 0
       ? 2
       : verdict(after, accepted).fullSwitch || after.uses.length === 0

@@ -1,12 +1,7 @@
 /* global test expect describe beforeAll afterAll */
 import { DateTime, Settings, Zone } from "../../src/momentum";
 import { resolveWallClock } from "../../src/impl/temporal";
-import {
-  anyInstant,
-  fc,
-  fieldsAt,
-  wallClockNearTransition,
-} from "./fastCheck.js";
+import { anyInstant, fc, fieldsAt, wallClockNearTransition } from "./fastCheck.js";
 
 // The DateTime core on Temporal: wall-clock resolution through PlainDateTime#toZonedDateTime,
 // getPossibleOffsets, calendar arithmetic and week fields from Temporal.PlainDate, the lazily
@@ -54,9 +49,7 @@ class Switching2017Zone extends Zone {
     return this.offset(ts) === -240 ? "-04:00" : "-05:00";
   }
   offset(ts) {
-    return ts >= Date.UTC(2017, 2, 12, 7) && ts < Date.UTC(2017, 10, 5, 6)
-      ? -240
-      : -300;
+    return ts >= Date.UTC(2017, 2, 12, 7) && ts < Date.UTC(2017, 10, 5, 6) ? -240 : -300;
   }
   equals(other) {
     return other === this;
@@ -126,9 +119,7 @@ describe("wall-clock resolution", () => {
     expect(rome.toISO()).toBe("1800-01-01T12:00:00.000+00:49");
     expect(rome.toMillis()).toBe(Date.UTC(1800, 0, 1, 11, 10, 4));
     expect(rome.set({ hour: 5 }).toISO()).toBe("1800-01-01T05:00:00.000+00:49");
-    expect(rome.plus({ days: 1 }).toISO()).toBe(
-      "1800-01-02T12:00:00.000+00:49"
-    );
+    expect(rome.plus({ days: 1 }).toISO()).toBe("1800-01-02T12:00:00.000+00:49");
     expect(
       DateTime.fromISO("0001-01-01", { zone: "UTC" })
         .setZone("America/Curacao", { keepLocalTime: true })
@@ -151,9 +142,9 @@ describe("wall-clock resolution", () => {
     expect(dt.set({ day: 0 }).toISODate()).toBe("2017-01-31");
     expect(dt.set({ hour: 1.9 }).hour).toBe(1);
     expect(dt.set({ hour: 1.9 }).wasHole).toBe(false);
-    expect(
-      DateTime.local(2017, 5, 15, 24, { zone: "America/New_York" }).toISO()
-    ).toBe("2017-05-16T00:00:00.000-04:00");
+    expect(DateTime.local(2017, 5, 15, 24, { zone: "America/New_York" }).toISO()).toBe(
+      "2017-05-16T00:00:00.000-04:00"
+    );
   });
 
   test("wall clocks at the edges of Temporal's range resolve as in Luxon", () => {
@@ -161,30 +152,22 @@ describe("wall-clock resolution", () => {
     // Date's range: east of UTC the first instant is valid, west of UTC the last one
     const first = DateTime.fromMillis(-8.64e15, { zone: "Asia/Tokyo" });
     expect(first.toISO()).toBe("-271821-04-20T09:18:59.000+09:18");
-    expect(first.set({ minute: 57 }).toISO()).toBe(
-      "-271821-04-20T09:57:59.000+09:18"
-    );
-    expect(first.set({ day: 31 }).toISO()).toBe(
-      "-271821-05-01T09:18:59.000+09:18"
-    );
+    expect(first.set({ minute: 57 }).toISO()).toBe("-271821-04-20T09:57:59.000+09:18");
+    expect(first.set({ day: 31 }).toISO()).toBe("-271821-05-01T09:18:59.000+09:18");
     expect(first.set({ hour: 0 }).invalidReason).toBe("invalid input");
-    expect(
-      DateTime.fromMillis(-8.64e15, { zone: "America/New_York" }).invalidReason
-    ).toBe("invalid input");
-    const last = DateTime.fromMillis(8.64e15, { zone: "America/New_York" });
-    expect(last.set({ hour: 19 }).toISO()).toBe(
-      "+275760-09-12T19:00:00.000-04:00"
+    expect(DateTime.fromMillis(-8.64e15, { zone: "America/New_York" }).invalidReason).toBe(
+      "invalid input"
     );
+    const last = DateTime.fromMillis(8.64e15, { zone: "America/New_York" });
+    expect(last.set({ hour: 19 }).toISO()).toBe("+275760-09-12T19:00:00.000-04:00");
     expect(last.set({ hour: 21 }).invalidReason).toBe("invalid input");
-    expect(
-      DateTime.fromMillis(8.64e15, { zone: "Asia/Tokyo" }).invalidReason
-    ).toBe("invalid input");
+    expect(DateTime.fromMillis(8.64e15, { zone: "Asia/Tokyo" }).invalidReason).toBe(
+      "invalid input"
+    );
     const lastDay = DateTime.fromMillis(8.64e15 - 9 * 3600000, {
       zone: "Asia/Tokyo",
     });
-    expect(lastDay.set({ hour: 0 }).toISO()).toBe(
-      "+275760-09-13T00:00:00.000+09:00"
-    );
+    expect(lastDay.set({ hour: 0 }).toISO()).toBe("+275760-09-13T00:00:00.000+09:00");
   });
 
   test("a guess whose instant lies past the end of Temporal's range is no candidate", () => {
@@ -212,18 +195,12 @@ describe("wall-clock resolution", () => {
       zone: "Asia/Manila",
     });
     expect(manila.toFormat("ZZ")).toBe("-15:56");
-    expect(manila.set({ year: 1850 }).toISO()).toBe(
-      "1850-05-31T08:03:52.000+08:03"
-    );
-    expect(manila.plus({ years: 6 }).toISO()).toBe(
-      "1850-05-31T08:03:52.000+08:03"
-    );
+    expect(manila.set({ year: 1850 }).toISO()).toBe("1850-05-31T08:03:52.000+08:03");
+    expect(manila.plus({ years: 6 }).toISO()).toBe("1850-05-31T08:03:52.000+08:03");
     const guam = DateTime.fromMillis(Date.UTC(1844, 5, 1), {
       zone: "Pacific/Guam",
     });
-    expect(guam.set({ year: 1850 }).toISO()).toBe(
-      "1850-05-31T09:39:00.000+09:39"
-    );
+    expect(guam.set({ year: 1850 }).toISO()).toBe("1850-05-31T09:39:00.000+09:39");
   });
 
   test("agrees with Temporal's own disambiguation around transitions", () => {
@@ -260,35 +237,14 @@ describe("wall-clock resolution", () => {
           bag = { ...fields, timeZone: zone },
           earlier = T.ZonedDateTime.from(bag, { disambiguation: "earlier" }),
           later = T.ZonedDateTime.from(bag, { disambiguation: "later" }),
-          guess =
-            T.Instant.fromEpochMilliseconds(now).toZonedDateTimeISO(
-              zone
-            ).offsetNanoseconds,
+          guess = T.Instant.fromEpochMilliseconds(now).toZonedDateTimeISO(zone).offsetNanoseconds,
           skipped =
-            T.PlainDateTime.compare(
-              earlier.toPlainDateTime(),
-              T.PlainDateTime.from(fields)
-            ) !== 0,
+            T.PlainDateTime.compare(earlier.toPlainDateTime(), T.PlainDateTime.from(fields)) !== 0,
           ambiguous = earlier.epochMilliseconds !== later.epochMilliseconds,
-          expected =
-            skipped || (ambiguous && later.offsetNanoseconds === guess)
-              ? later
-              : earlier,
-          view = T.Instant.fromEpochMilliseconds(
-            dt.toMillis()
-          ).toZonedDateTimeISO(zone);
-        expect([dt.toMillis(), dt.wasHole]).toEqual([
-          expected.epochMilliseconds,
-          skipped,
-        ]);
-        expect([
-          dt.year,
-          dt.month,
-          dt.day,
-          dt.hour,
-          dt.minute,
-          dt.offset,
-        ]).toEqual([
+          expected = skipped || (ambiguous && later.offsetNanoseconds === guess) ? later : earlier,
+          view = T.Instant.fromEpochMilliseconds(dt.toMillis()).toZonedDateTimeISO(zone);
+        expect([dt.toMillis(), dt.wasHole]).toEqual([expected.epochMilliseconds, skipped]);
+        expect([dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.offset]).toEqual([
           view.year,
           view.month,
           view.day,
@@ -339,10 +295,7 @@ describe("wall-clock resolution", () => {
           second: 0,
           millisecond: 0,
         }));
-    const edgeDays = fc.oneof(
-      edgeDay(-271821, 4, [19, 20]),
-      edgeDay(275760, 9, [12, 13])
-    );
+    const edgeDays = fc.oneof(edgeDay(-271821, 4, [19, 20]), edgeDay(275760, 9, [12, 13]));
     const samples = fc.constantFrom(...zones).chain((zone) =>
       fc.record({
         zone: fc.constant(zone),
@@ -371,16 +324,11 @@ describe("wall-clock resolution", () => {
     fc.assert(
       fc.property(samples, ({ zone, fields, guess }) => {
         const offsetGuess =
-            typeof guess === "object"
-              ? offsetNear(fields, zone, guess.days)
-              : guess,
+            typeof guess === "object" ? offsetNear(fields, zone, guess.days) : guess,
           expected = attempt(() => preferredOffset(fields, zone, offsetGuess)),
           actual = attempt(() => resolveWallClock(fields, zone, offsetGuess));
         if (isError(expected) || isError(actual)) {
-          expect([actual.name, expected.name]).toEqual([
-            "RangeError",
-            "RangeError",
-          ]);
+          expect([actual.name, expected.name]).toEqual(["RangeError", "RangeError"]);
         } else {
           expect([actual.ts, actual.o]).toEqual([
             expected.epochMilliseconds,
@@ -428,10 +376,7 @@ function offsetString(minutes) {
 
 // the reference resolution: Temporal's own, with the guess as a preferred offset
 function preferredOffset(fields, timeZone, guess) {
-  const offset =
-    Number.isFinite(guess) && Math.abs(guess) < 1440
-      ? offsetString(guess)
-      : undefined;
+  const offset = Number.isFinite(guess) && Math.abs(guess) < 1440 ? offsetString(guess) : undefined;
   try {
     return T.ZonedDateTime.from(
       { ...fields, timeZone, offset },
@@ -459,10 +404,7 @@ describe("getPossibleOffsets", () => {
       { year: 1892, month: 7, day: 4, hour: 12 },
       { zone: "Pacific/Apia" }
     );
-    expect(apia.getPossibleOffsets().map((d) => d.offset)).toEqual([
-      753 + 4 / 60,
-      -686 - 56 / 60,
-    ]);
+    expect(apia.getPossibleOffsets().map((d) => d.offset)).toEqual([753 + 4 / 60, -686 - 56 / 60]);
   });
 
   test("returns the DateTime itself when the wall clock is unambiguous", () => {
@@ -478,19 +420,14 @@ describe("getPossibleOffsets", () => {
 });
 
 describe("calendar arithmetic", () => {
-  const jan31 = DateTime.fromObject(
-    { year: 2017, month: 1, day: 31, hour: 10 },
-    { zone: "UTC" }
-  );
+  const jan31 = DateTime.fromObject({ year: 2017, month: 1, day: 31, hour: 10 }, { zone: "UTC" });
 
   test("adds months before days and clamps to the length of the month", () => {
     expect(jan31.plus({ months: 1 }).toISODate()).toBe("2017-02-28");
     expect(jan31.plus({ months: 1, days: 1 }).toISODate()).toBe("2017-03-01");
     expect(jan31.plus({ months: 1, days: -1 }).toISODate()).toBe("2017-02-27");
     expect(
-      jan31
-        .plus({ months: 1, days: -1 })
-        .equals(jan31.plus({ months: 1 }).plus({ days: -1 }))
+      jan31.plus({ months: 1, days: -1 }).equals(jan31.plus({ months: 1 }).plus({ days: -1 }))
     ).toBe(true);
     expect(jan31.plus({ years: 3, months: 1 }).toISODate()).toBe("2020-02-29");
     expect(jan31.minus({ quarters: 1 }).toISODate()).toBe("2016-10-31");
@@ -498,13 +435,9 @@ describe("calendar arithmetic", () => {
 
   test("accepts mixed signs and fractions", () => {
     expect(jan31.plus({ years: 1, months: -1 }).toISODate()).toBe("2017-12-31");
-    expect(jan31.plus({ quarters: 1, weeks: -1 }).toISODate()).toBe(
-      "2017-04-23"
-    );
+    expect(jan31.plus({ quarters: 1, weeks: -1 }).toISODate()).toBe("2017-04-23");
     expect(jan31.plus({ days: 1.5 }).toISO()).toBe("2017-02-01T22:00:00.000Z");
-    expect(jan31.plus({ months: -1, hours: 30 }).toISO()).toBe(
-      "2017-01-01T16:00:00.000Z"
-    );
+    expect(jan31.plus({ months: -1, hours: 30 }).toISO()).toBe("2017-01-01T16:00:00.000Z");
   });
 
   test("keeps the wall clock across transitions, unlike time units", () => {
@@ -513,20 +446,14 @@ describe("calendar arithmetic", () => {
       { zone: "America/New_York" }
     );
     expect(ny.plus({ days: 1 }).toISO()).toBe("2017-03-12T12:00:00.000-04:00");
-    expect(ny.plus({ hours: 24 }).toISO()).toBe(
-      "2017-03-12T13:00:00.000-04:00"
-    );
+    expect(ny.plus({ hours: 24 }).toISO()).toBe("2017-03-12T13:00:00.000-04:00");
     const apia = DateTime.fromObject(
       { year: 2011, month: 12, day: 29, hour: 12 },
       { zone: "Pacific/Apia" }
     );
-    expect(apia.plus({ days: 1 }).toISO()).toBe(
-      "2011-12-31T12:00:00.000+14:00"
-    );
+    expect(apia.plus({ days: 1 }).toISO()).toBe("2011-12-31T12:00:00.000+14:00");
     expect(apia.plus({ days: 1 }).wasHole).toBe(true);
-    expect(apia.plus({ days: 2 }).toISO()).toBe(
-      "2011-12-31T12:00:00.000+14:00"
-    );
+    expect(apia.plus({ days: 2 }).toISO()).toBe("2011-12-31T12:00:00.000+14:00");
     expect(apia.plus({ days: 2 }).wasHole).toBe(false);
   });
 
@@ -540,46 +467,34 @@ describe("calendar arithmetic", () => {
 });
 
 describe("week, ordinal and month fields", () => {
-  const dt = DateTime.fromObject(
-    { year: 2016, month: 1, day: 1 },
-    { zone: "UTC" }
-  );
+  const dt = DateTime.fromObject({ year: 2016, month: 1, day: 1 }, { zone: "UTC" });
 
   test("come from Temporal.PlainDate", () => {
-    expect([dt.weekYear, dt.weekNumber, dt.weekday, dt.ordinal]).toEqual([
-      2015, 53, 5, 1,
+    expect([dt.weekYear, dt.weekNumber, dt.weekday, dt.ordinal]).toEqual([2015, 53, 5, 1]);
+    expect([dt.daysInMonth, dt.daysInYear, dt.isInLeapYear, dt.weeksInWeekYear]).toEqual([
+      31,
+      366,
+      true,
+      53,
     ]);
-    expect([
-      dt.daysInMonth,
-      dt.daysInYear,
-      dt.isInLeapYear,
-      dt.weeksInWeekYear,
-    ]).toEqual([31, 366, true, 53]);
     expect(dt.toPlainDate().toString()).toBe("2016-01-01");
-    const sat = DateTime.fromObject(
-      { year: 2022, month: 1, day: 1 },
-      { zone: "UTC" }
-    ).reconfigure({
+    const sat = DateTime.fromObject({ year: 2022, month: 1, day: 1 }, { zone: "UTC" }).reconfigure({
       weekSettings: { firstDay: 7, minimalDays: 1, weekend: [6, 7] },
     });
-    expect([sat.localWeekYear, sat.localWeekNumber, sat.localWeekday]).toEqual([
-      2022, 1, 7,
-    ]);
+    expect([sat.localWeekYear, sat.localWeekNumber, sat.localWeekday]).toEqual([2022, 1, 7]);
   });
 
   test("week and ordinal dates beyond Temporal's range are still validated", () => {
-    expect(
-      DateTime.fromObject({ weekYear: 300000, weekNumber: 1 }).invalidReason
-    ).toBe("invalid input");
-    expect(
-      DateTime.fromObject({ weekYear: 300000, weekNumber: 54 }).invalidReason
-    ).toBe("unit out of range");
-    expect(
-      DateTime.fromObject({ year: 300000, ordinal: 1 }).invalidReason
-    ).toBe("invalid input");
-    expect(
-      DateTime.fromObject({ weekYear: 1e25, weekNumber: 1 }).invalidReason
-    ).toBe("invalid input");
+    expect(DateTime.fromObject({ weekYear: 300000, weekNumber: 1 }).invalidReason).toBe(
+      "invalid input"
+    );
+    expect(DateTime.fromObject({ weekYear: 300000, weekNumber: 54 }).invalidReason).toBe(
+      "unit out of range"
+    );
+    expect(DateTime.fromObject({ year: 300000, ordinal: 1 }).invalidReason).toBe("invalid input");
+    expect(DateTime.fromObject({ weekYear: 1e25, weekNumber: 1 }).invalidReason).toBe(
+      "invalid input"
+    );
     expect(dt.set({ weekYear: 1e25 }).invalidReason).toBe("invalid input");
     // fractions are truncated, as Date.UTC() does in Luxon (2017 has no week 53)
     expect(dt.set({ weekYear: 2017.5 }).toISODate()).toBe("2018-01-05");
@@ -594,11 +509,7 @@ describe("week, ordinal and month fields", () => {
 
   test("invalid DateTimes have none", () => {
     const invalid = DateTime.invalid("because");
-    expect([invalid.weekNumber, invalid.ordinal, invalid.daysInYear]).toEqual([
-      NaN,
-      NaN,
-      NaN,
-    ]);
+    expect([invalid.weekNumber, invalid.ordinal, invalid.daysInYear]).toEqual([NaN, NaN, NaN]);
     expect(invalid.daysInMonth).toBe(undefined);
     expect(invalid.isInLeapYear).toBe(false);
     expect(invalid.toPlainDate()).toBe(null);
@@ -613,9 +524,7 @@ describe("Temporal-derived state", () => {
     void resolved.ordinal;
     void fromInstant.hour;
     expect(resolved).toEqual(fromInstant);
-    expect(Object.keys(resolved).sort()).toEqual(
-      Object.keys(fromInstant).sort()
-    );
+    expect(Object.keys(resolved).sort()).toEqual(Object.keys(fromInstant).sort());
     expect(resolved).not.toEqual(fromInstant.plus(1));
   });
 });
@@ -646,12 +555,8 @@ describe("custom zones", () => {
         { year: 2017, month: 11, day: 4, hour: 1, minute: 30 },
         { zone: reference }
       );
-    expect(custom.plus({ days: 1 }).toISO()).toBe(
-      iana.plus({ days: 1 }).toISO()
-    );
-    expect(custom.plus({ hours: 24 }).toISO()).toBe(
-      iana.plus({ hours: 24 }).toISO()
-    );
+    expect(custom.plus({ days: 1 }).toISO()).toBe(iana.plus({ days: 1 }).toISO());
+    expect(custom.plus({ hours: 24 }).toISO()).toBe(iana.plus({ hours: 24 }).toISO());
     expect(custom.set({ month: 3, day: 12, hour: 2 }).toISO()).toBe(
       iana.set({ month: 3, day: 12, hour: 2 }).toISO()
     );

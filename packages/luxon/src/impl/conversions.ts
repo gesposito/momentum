@@ -37,17 +37,12 @@ const nonLeapLadder = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334],
   leapLadder = [0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335];
 
 function computeOrdinal(year: number, month: number, day: number): number {
-  return (
-    day + (daysInYear(year) === 366 ? leapLadder : nonLeapLadder)[month - 1]
-  );
+  return day + (daysInYear(year) === 366 ? leapLadder : nonLeapLadder)[month - 1];
 }
 
 // the month and day of an ordinal; the day may lie past the end of the month, which Luxon lets
 // Date.UTC carry (as msFromCivil does)
-function uncomputeOrdinal(
-  year: number,
-  ordinal: number
-): { month: number; day: number } {
+function uncomputeOrdinal(year: number, ordinal: number): { month: number; day: number } {
   const table = daysInYear(year) === 366 ? leapLadder : nonLeapLadder,
     month0 = table.findIndex((i) => i < ordinal),
     day = ordinal - table[month0];
@@ -120,10 +115,7 @@ function isoDate({ year, month, day }: GregorianDateTime): PlainDate | null {
   }
 }
 
-export function isoWeekdayToLocal(
-  isoWeekday: number,
-  startOfWeek: number
-): number {
+export function isoWeekdayToLocal(isoWeekday: number, startOfWeek: number): number {
   return ((isoWeekday - startOfWeek + 7) % 7) + 1;
 }
 
@@ -155,17 +147,13 @@ export function plainDateToWeek(
     ordinal = date.dayOfYear,
     weekday = isoWeekdayToLocal(date.dayOfWeek, startOfWeek);
 
-  let weekNumber = Math.floor(
-      (ordinal - weekday + 14 - minDaysInFirstWeek) / 7
-    ),
+  let weekNumber = Math.floor((ordinal - weekday + 14 - minDaysInFirstWeek) / 7),
     weekYear;
 
   if (weekNumber < 1) {
     weekYear = year - 1;
     weekNumber = weeksInWeekYear(weekYear, minDaysInFirstWeek, startOfWeek);
-  } else if (
-    weekNumber > weeksInWeekYear(year, minDaysInFirstWeek, startOfWeek)
-  ) {
+  } else if (weekNumber > weeksInWeekYear(year, minDaysInFirstWeek, startOfWeek)) {
     weekYear = year + 1;
     weekNumber = 1;
   } else {
@@ -180,8 +168,7 @@ export function gregorianToWeek(
   minDaysInFirstWeek = 4,
   startOfWeek = 1
 ): WeekDateTime {
-  if (!isTemporalNative())
-    return civilWeek(gregObj, minDaysInFirstWeek, startOfWeek);
+  if (!isTemporalNative()) return civilWeek(gregObj, minDaysInFirstWeek, startOfWeek);
   const date = isoDate(gregObj);
   return date === null
     ? { weekYear: NaN, weekNumber: NaN, weekday: NaN, ...timeObject(gregObj) }
@@ -194,14 +181,10 @@ export function weekToGregorian(
   startOfWeek = 1
 ): GregorianDateTime {
   const { weekYear, weekNumber, weekday } = weekData,
-    weekdayOfJan4 = isoWeekdayToLocal(
-      dayOfWeek(weekYear, 1, minDaysInFirstWeek),
-      startOfWeek
-    ),
+    weekdayOfJan4 = isoWeekdayToLocal(dayOfWeek(weekYear, 1, minDaysInFirstWeek), startOfWeek),
     yearInDays = daysInYear(weekYear);
 
-  let ordinal =
-      weekNumber * 7 + weekday - weekdayOfJan4 - 7 + minDaysInFirstWeek,
+  let ordinal = weekNumber * 7 + weekday - weekdayOfJan4 - 7 + minDaysInFirstWeek,
     year;
 
   if (ordinal < 1) {
@@ -217,9 +200,7 @@ export function weekToGregorian(
   return { ...dateOfOrdinal(year, ordinal), ...timeObject(weekData) };
 }
 
-export function gregorianToOrdinal(
-  gregData: GregorianDateTime
-): OrdinalDateTime {
+export function gregorianToOrdinal(gregData: GregorianDateTime): OrdinalDateTime {
   const { year, month, day } = gregData;
   let ordinal: number;
   if (isTemporalNative()) {
@@ -231,9 +212,7 @@ export function gregorianToOrdinal(
   return { year, ordinal, ...timeObject(gregData) };
 }
 
-export function ordinalToGregorian(
-  ordinalData: OrdinalDateTime
-): GregorianDateTime {
+export function ordinalToGregorian(ordinalData: OrdinalDateTime): GregorianDateTime {
   return {
     ...dateOfOrdinal(ordinalData.year, ordinalData.ordinal),
     ...timeObject(ordinalData),
@@ -259,17 +238,13 @@ function civilWeek(
     ordinal = computeOrdinal(year, month, day),
     weekday = isoWeekdayToLocal(civilDayOfWeek(year, month, day), startOfWeek);
 
-  let weekNumber = Math.floor(
-      (ordinal - weekday + 14 - minDaysInFirstWeek) / 7
-    ),
+  let weekNumber = Math.floor((ordinal - weekday + 14 - minDaysInFirstWeek) / 7),
     weekYear;
 
   if (weekNumber < 1) {
     weekYear = year - 1;
     weekNumber = weeksInWeekYear(weekYear, minDaysInFirstWeek, startOfWeek);
-  } else if (
-    weekNumber > weeksInWeekYear(year, minDaysInFirstWeek, startOfWeek)
-  ) {
+  } else if (weekNumber > weeksInWeekYear(year, minDaysInFirstWeek, startOfWeek)) {
     weekYear = year + 1;
     weekNumber = 1;
   } else {
@@ -296,9 +271,7 @@ export function usesLocalWeekValues(
     !isUndefined(obj.localWeekYear);
   if (hasLocaleWeekData) {
     const hasIsoWeekData =
-      !isUndefined(obj.weekday) ||
-      !isUndefined(obj.weekNumber) ||
-      !isUndefined(obj.weekYear);
+      !isUndefined(obj.weekday) || !isUndefined(obj.weekNumber) || !isUndefined(obj.weekYear);
 
     if (hasIsoWeekData) {
       throw new ConflictingSpecificationError(
@@ -342,15 +315,9 @@ export function hasInvalidWeekData(
   } else return false;
 }
 
-export function hasInvalidOrdinalData(
-  obj: Partial<OrdinalDateTime>
-): Invalid | false {
+export function hasInvalidOrdinalData(obj: Partial<OrdinalDateTime>): Invalid | false {
   const validYear = isInteger(obj.year),
-    validOrdinal = integerBetween(
-      obj.ordinal,
-      1,
-      daysInYear(obj.year as number)
-    );
+    validOrdinal = integerBetween(obj.ordinal, 1, daysInYear(obj.year as number));
 
   if (!validYear) {
     return unitOutOfRange("year", obj.year);
@@ -359,16 +326,10 @@ export function hasInvalidOrdinalData(
   } else return false;
 }
 
-export function hasInvalidGregorianData(
-  obj: Partial<GregorianDateTime>
-): Invalid | false {
+export function hasInvalidGregorianData(obj: Partial<GregorianDateTime>): Invalid | false {
   const validYear = isInteger(obj.year),
     validMonth = integerBetween(obj.month, 1, 12),
-    validDay = integerBetween(
-      obj.day,
-      1,
-      daysInMonth(obj.year as number, obj.month as number)
-    );
+    validDay = integerBetween(obj.day, 1, daysInMonth(obj.year as number, obj.month as number));
 
   if (!validYear) {
     return unitOutOfRange("year", obj.year);

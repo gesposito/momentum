@@ -23,9 +23,7 @@ const zone = Temporal.Now.timeZoneId();
 const d = dayjs(ms);
 const d2 = dayjs(ms + 50 * 36e5);
 const z = Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zone);
-const z2 = Temporal.Instant.fromEpochMilliseconds(
-  ms + 50 * 36e5
-).toZonedDateTimeISO(zone);
+const z2 = Temporal.Instant.fromEpochMilliseconds(ms + 50 * 36e5).toZonedDateTimeISO(zone);
 
 const cases: [string, () => unknown, () => unknown][] = [
   [
@@ -40,10 +38,7 @@ const cases: [string, () => unknown, () => unknown][] = [
   [
     "dayjs(ms)",
     () => dayjs(ms),
-    () =>
-      Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(
-        Temporal.Now.timeZoneId()
-      ),
+    () => Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(Temporal.Now.timeZoneId()),
   ],
   [
     'dayjs("2017-05-15T09:24:15.123Z")',
@@ -57,33 +52,23 @@ const cases: [string, () => unknown, () => unknown][] = [
     'dayjs("2017-05-15T09:24:15")',
     () => dayjs("2017-05-15T09:24:15"),
     () =>
-      Temporal.PlainDateTime.from("2017-05-15T09:24:15").toZonedDateTime(
-        Temporal.Now.timeZoneId()
-      ),
+      Temporal.PlainDateTime.from("2017-05-15T09:24:15").toZonedDateTime(Temporal.Now.timeZoneId()),
   ],
   [
     'dayjs.utc("2017-05-15T09:24:15.123Z")',
     () => dayjs.utc("2017-05-15T09:24:15.123Z"),
-    () =>
-      Temporal.Instant.from("2017-05-15T09:24:15.123Z").toZonedDateTimeISO(
-        "UTC"
-      ),
+    () => Temporal.Instant.from("2017-05-15T09:24:15.123Z").toZonedDateTimeISO("UTC"),
   ],
   [
     'dayjs.tz("2017-05-15 09:24", "Asia/Tokyo")',
     () => dayjs.tz("2017-05-15 09:24", "Asia/Tokyo"),
-    () =>
-      Temporal.PlainDateTime.from("2017-05-15 09:24").toZonedDateTime(
-        "Asia/Tokyo"
-      ),
+    () => Temporal.PlainDateTime.from("2017-05-15 09:24").toZonedDateTime("Asia/Tokyo"),
   ],
   [
     "dayjs(ms).hour()",
     () => dayjs(ms).hour(),
     () =>
-      Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(
-        Temporal.Now.timeZoneId()
-      ).hour,
+      Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(Temporal.Now.timeZoneId()).hour,
   ],
   [
     "year(), month(), date(), hour()",
@@ -110,11 +95,7 @@ const cases: [string, () => unknown, () => unknown][] = [
         { offset: "ignore" }
       ),
   ],
-  [
-    "isBefore(other)",
-    () => d.isBefore(d2),
-    () => Temporal.ZonedDateTime.compare(z, z2) < 0,
-  ],
+  ["isBefore(other)", () => d.isBefore(d2), () => Temporal.ZonedDateTime.compare(z, z2) < 0],
   [
     'diff(other, "hour")',
     () => d2.diff(d, "hour"),
@@ -126,22 +107,14 @@ const cases: [string, () => unknown, () => unknown][] = [
     () => d.toISOString(),
     () => z.toInstant().toString({ fractionalSecondDigits: 3 }),
   ],
-  [
-    'format("YYYY-MM-DD")',
-    () => d.format("YYYY-MM-DD"),
-    () => z.toPlainDate().toString(),
-  ],
+  ['format("YYYY-MM-DD")', () => d.format("YYYY-MM-DD"), () => z.toPlainDate().toString()],
   [
     'format("HH:mm")',
     () => d.format("HH:mm"),
     () => z.toPlainTime().toString({ smallestUnit: "minute" }),
   ],
   ["utc()", () => d.utc(), () => z.withTimeZone("UTC")],
-  [
-    'tz("Asia/Tokyo")',
-    () => d.tz("Asia/Tokyo"),
-    () => z.withTimeZone("Asia/Tokyo"),
-  ],
+  ['tz("Asia/Tokyo")', () => d.tz("Asia/Tokyo"), () => z.withTimeZone("Asia/Tokyo")],
   [
     'tz("Asia/Tokyo").hour()',
     () => d.tz("Asia/Tokyo").hour(),
@@ -169,9 +142,7 @@ for (const b of (result as { benchmarks?: any[] }).benchmarks ?? []) {
 const format = (ns: number) =>
   ns >= 1000 ? `${(ns / 1000).toFixed(1)} µs` : `${ns.toFixed(0)} ns`;
 if (averages.size > 0) {
-  console.log(
-    "\n| Case | Day.js | Temporal | Ratio |\n| --- | --- | --- | --- |"
-  );
+  console.log("\n| Case | Day.js | Temporal | Ratio |\n| --- | --- | --- | --- |");
   for (const [title] of cases) {
     const a = averages.get(`dayjs: ${title}`);
     const t = averages.get(`temporal: ${title}`);

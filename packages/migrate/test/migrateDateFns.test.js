@@ -16,8 +16,7 @@ import { clock, sameAsPlain } from "./shortcuts";
 
 const T = globalThis.Temporal;
 const zone = T.Now.timeZoneId();
-const zonedOf = (d) =>
-  T.Instant.fromEpochMilliseconds(d.getTime()).toZonedDateTimeISO(zone);
+const zonedOf = (d) => T.Instant.fromEpochMilliseconds(d.getTime()).toZonedDateTimeISO(zone);
 const repo = join(__dirname, "../../..");
 const facts = { settings: new Set(), localeConfigured: false };
 const ctx = (args) => ({ recv: "", args, facts, quote: '"' });
@@ -54,11 +53,10 @@ function dated(outcome, allowed = ["invalid-throws"]) {
 /** The rewrite's text, evaluated with the variables bound. */
 function evaluate(outcome, vars) {
   // eslint-disable-next-line no-new-func
-  return new Function(
-    "v",
-    "Temporal",
-    `const { d, e, f, n } = v; return (${outcome.text});`
-  )(vars, T);
+  return new Function("v", "Temporal", `const { d, e, f, n } = v; return (${outcome.text});`)(
+    vars,
+    T
+  );
 }
 /** date-fns's result against the rewrite's: the same instant for Dates, Object.is otherwise. */
 function same(expected, actual) {
@@ -94,9 +92,7 @@ const awayFromDst = (d) => {
     .getTimeZoneTransition("next");
   return next === null || next.epochMilliseconds > d.getTime() + 48 * 3600000;
 };
-const awayFromDstPair = pair.filter(
-  ([d, e]) => awayFromDst(d) && awayFromDst(e)
-);
+const awayFromDstPair = pair.filter(([d, e]) => awayFromDst(d) && awayFromDst(e));
 // JavaScriptCore's Date#setMonth returns an Invalid Date when the result lies more than 8.64e15 ms
 // (the width of Date's range) from the date, so date-fns's differenceInMonths and
 // differenceInQuarters, which move the later date by the calendar difference with it, are wrong on
@@ -123,14 +119,11 @@ const zoneHasOffsets = [0, Date.UTC(2000, 6, 1)].some(
 );
 const sameOffsetString = (dates) =>
   dates.filter(
-    (d) =>
-      d.getTimezoneOffset() !== 0 &&
-      zonedOf(d).offsetNanoseconds % 60000000000 === 0
+    (d) => d.getTimezoneOffset() !== 0 && zonedOf(d).offsetNanoseconds % 60000000000 === 0
   );
 // date-fns-dst-steps: lastDayOfWeek and lastDayOfISOWeek agree where the date's day starts
 // at midnight, setDayOfYear where the date's time exists on the same day of January
-const startsAtMidnight = (zdt) =>
-  zdt.startOfDay().toPlainTime().toString() === "00:00:00";
+const startsAtMidnight = (zdt) => zdt.startOfDay().toPlainTime().toString() === "00:00:00";
 const dayStartsAtMidnight = date.filter((d) => startsAtMidnight(zonedOf(d)));
 const timeExistsInJanuary = date.filter((d) => {
   const z = zonedOf(d);
@@ -164,11 +157,7 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
     const z = zonedOf(d);
     const target = z.toPlainDate().add({ months });
     const last = target.with({ day: target.daysInMonth });
-    return last
-      .toPlainDateTime(z.toPlainTime())
-      .toZonedDateTime(zone)
-      .toPlainDate()
-      .equals(last);
+    return last.toPlainDateTime(z.toPlainTime()).toZonedDateTime(zone).toPlainDate().equals(last);
   };
   const monthsIn = { Months: 1, Quarters: 3, Years: 12 };
   test("add<Unit> and sub<Unit> with whole amounts", () => {
@@ -177,8 +166,7 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
         const name = `${prefix}${unit}`;
         const sign = prefix === "add" ? 1 : -1;
         const safe = (d, n) =>
-          !(unit in monthsIn) ||
-          monthEndKeepsDate(d, sign * n * monthsIn[unit]);
+          !(unit in monthsIn) || monthEndKeepsDate(d, sign * n * monthsIn[unit]);
         fc.assert(
           fc.property(date, amount, (d, n) => {
             fc.pre(safe(d, n));
@@ -191,10 +179,10 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
           })
         );
         // a dynamic amount carries fractional-amounts and invalid-throws, and agrees for integers
-        const dynamic = dated(
-          rule(name).apply(ctx([dateArg("d"), numberArg("n")])),
-          ["invalid-throws", "fractional-amounts"]
-        );
+        const dynamic = dated(rule(name).apply(ctx([dateArg("d"), numberArg("n")])), [
+          "invalid-throws",
+          "fractional-amounts",
+        ]);
         fc.assert(
           fc.property(date, amount, (d, n) => {
             fc.pre(safe(d, n));
@@ -225,8 +213,7 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
       ).size <= 1;
     // date-fns adds the months before the days, so a time skipped at that step shifts the result
     // (date-fns-dst-steps): the properties keep to dates whose time exists after the months
-    const steps = (dur) =>
-      ("years" in dur || "months" in dur) && ("weeks" in dur || "days" in dur);
+    const steps = (dur) => ("years" in dur || "months" in dur) && ("weeks" in dur || "days" in dur);
     const timeKept = (d, dur, verb) => {
       const z = zonedOf(d);
       const months = { years: dur.years ?? 0, months: dur.months ?? 0 };
@@ -241,21 +228,15 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
       check(
         name,
         fc.property(date, duration.filter(sameSign), (d, dur) => {
-          fc.pre(
-            months(dur, verb) === 0 || monthEndKeepsDate(d, months(dur, verb))
-          );
+          fc.pre(months(dur, verb) === 0 || monthEndKeepsDate(d, months(dur, verb)));
           fc.pre(!steps(dur) || timeKept(d, dur, verb));
-          const literal = obj(
-            Object.fromEntries(Object.entries(dur).map(([k, v]) => [k, lit(v)]))
-          );
+          const literal = obj(Object.fromEntries(Object.entries(dur).map(([k, v]) => [k, lit(v)])));
           same(
             dateFns[name](d, dur),
             evaluate(
               dated(
                 rule(name).apply(ctx([dateArg("d"), literal])),
-                steps(dur)
-                  ? ["invalid-throws", "date-fns-dst-steps"]
-                  : undefined
+                steps(dur) ? ["invalid-throws", "date-fns-dst-steps"] : undefined
               ),
               { d }
             )
@@ -293,32 +274,19 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
       check(
         name,
         fc.property(date, (d) =>
-          same(
-            dateFns[name](d),
-            evaluate(dated(rule(name).apply(ctx([dateArg("d")]))), { d })
-          )
+          same(dateFns[name](d), evaluate(dated(rule(name).apply(ctx([dateArg("d")]))), { d }))
         )
       );
     for (const name of ["startOfWeek", "endOfWeek"])
       check(
         name,
         fc.property(date, fc.integer({ min: 0, max: 6 }), (d, w) => {
-          same(
-            dateFns[name](d),
-            evaluate(dated(rule(name).apply(ctx([dateArg("d")]))), { d })
-          );
+          same(dateFns[name](d), evaluate(dated(rule(name).apply(ctx([dateArg("d")]))), { d }));
           same(
             dateFns[name](d, { weekStartsOn: w }),
-            evaluate(
-              dated(
-                rule(name).apply(
-                  ctx([dateArg("d"), obj({ weekStartsOn: lit(w) })])
-                )
-              ),
-              {
-                d,
-              }
-            )
+            evaluate(dated(rule(name).apply(ctx([dateArg("d"), obj({ weekStartsOn: lit(w) })]))), {
+              d,
+            })
           );
         })
       );
@@ -329,40 +297,28 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
       fc.property(dayStartsAtMidnight, (d) =>
         same(
           dateFns.lastDayOfISOWeek(d),
-          evaluate(
-            dated(rule("lastDayOfISOWeek").apply(ctx([dateArg("d")])), skipped),
-            { d }
-          )
+          evaluate(dated(rule("lastDayOfISOWeek").apply(ctx([dateArg("d")])), skipped), { d })
         )
       )
     );
     check(
       "lastDayOfWeek",
-      fc.property(
-        dayStartsAtMidnight,
-        fc.integer({ min: 0, max: 6 }),
-        (d, w) => {
-          same(
-            dateFns.lastDayOfWeek(d),
-            evaluate(
-              dated(rule("lastDayOfWeek").apply(ctx([dateArg("d")])), skipped),
-              { d }
-            )
-          );
-          same(
-            dateFns.lastDayOfWeek(d, { weekStartsOn: w }),
-            evaluate(
-              dated(
-                rule("lastDayOfWeek").apply(
-                  ctx([dateArg("d"), obj({ weekStartsOn: lit(w) })])
-                ),
-                skipped
-              ),
-              { d }
-            )
-          );
-        }
-      )
+      fc.property(dayStartsAtMidnight, fc.integer({ min: 0, max: 6 }), (d, w) => {
+        same(
+          dateFns.lastDayOfWeek(d),
+          evaluate(dated(rule("lastDayOfWeek").apply(ctx([dateArg("d")])), skipped), { d })
+        );
+        same(
+          dateFns.lastDayOfWeek(d, { weekStartsOn: w }),
+          evaluate(
+            dated(
+              rule("lastDayOfWeek").apply(ctx([dateArg("d"), obj({ weekStartsOn: lit(w) })])),
+              skipped
+            ),
+            { d }
+          )
+        );
+      })
     );
     // the end and last day of an ISO week year step back from the next year's start, whose
     // skipped midnight shifts them: date-fns-dst-steps
@@ -372,9 +328,7 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
         month: 1,
         day: 4,
       });
-      return startsAtMidnight(
-        jan4.subtract({ days: jan4.dayOfWeek - 1 }).toZonedDateTime(zone)
-      );
+      return startsAtMidnight(jan4.subtract({ days: jan4.dayOfWeek - 1 }).toZonedDateTime(zone));
     });
     for (const name of ["endOfISOWeekYear", "lastDayOfISOWeekYear"])
       check(
@@ -437,10 +391,7 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
       check(
         name,
         fc.property(date, (d) =>
-          same(
-            dateFns[name](d),
-            evaluate(dated(rule(name).apply(ctx([dateArg("d")]))), { d })
-          )
+          same(dateFns[name](d), evaluate(dated(rule(name).apply(ctx([dateArg("d")]))), { d }))
         )
       );
   });
@@ -469,20 +420,17 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
       );
     // setDayOfYear goes through the same day of January: date-fns-dst-steps
     fc.assert(
-      fc.property(
-        timeExistsInJanuary,
-        fc.integer({ min: 1, max: 365 }),
-        (d, n) =>
-          same(
-            dateFns.setDayOfYear(d, n),
-            evaluate(
-              dated(rule("setDayOfYear").apply(ctx([dateArg("d"), lit(n)])), [
-                "invalid-throws",
-                "date-fns-dst-steps",
-              ]),
-              { d }
-            )
+      fc.property(timeExistsInJanuary, fc.integer({ min: 1, max: 365 }), (d, n) =>
+        same(
+          dateFns.setDayOfYear(d, n),
+          evaluate(
+            dated(rule("setDayOfYear").apply(ctx([dateArg("d"), lit(n)])), [
+              "invalid-throws",
+              "date-fns-dst-steps",
+            ]),
+            { d }
           )
+        )
       )
     );
     // setYear keeps a February 29 as March 1 where Temporal clamps it to February 28: overflow
@@ -524,9 +472,7 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
       check(
         name,
         fc.property(pair, ([d, e]) => {
-          const outcome = dated(
-            rule(name).apply(ctx([dateArg("d"), dateArg("e")]))
-          );
+          const outcome = dated(rule(name).apply(ctx([dateArg("d"), dateArg("e")])));
           same(dateFns[name](d, e), evaluate(outcome, { d, e }));
           same(dateFns[name](d, d), evaluate(outcome, { d, e: d }));
         })
@@ -553,10 +499,7 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
           evaluate(
             dated(
               rule("isWithinInterval").apply(
-                ctx([
-                  dateArg("d"),
-                  obj({ start: dateArg("e"), end: dateArg("f") }),
-                ])
+                ctx([dateArg("d"), obj({ start: dateArg("e"), end: dateArg("f") })])
               )
             ),
             { d, e, f }
@@ -590,10 +533,7 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
             // date-fns and the rewrite read the clock a moment apart
             .filter((d) => Math.abs(d.getTime() - Date.now()) > 1000),
           (d) =>
-            same(
-              dateFns[name](d),
-              evaluate(dated(rule(name).apply(ctx([dateArg("d")]))), { d })
-            )
+            same(dateFns[name](d), evaluate(dated(rule(name).apply(ctx([dateArg("d")]))), { d }))
         )
       );
   });
@@ -613,10 +553,7 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
         fc.property(pair, ([d, e]) =>
           same(
             dateFns[name](d, e),
-            evaluate(
-              dated(rule(name).apply(ctx([dateArg("d"), dateArg("e")]))),
-              { d, e }
-            )
+            evaluate(dated(rule(name).apply(ctx([dateArg("d"), dateArg("e")]))), { d, e })
           )
         )
       );
@@ -631,10 +568,7 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
         fc.property(pairs, ([d, e]) =>
           same(
             dateFns[name](d, e),
-            evaluate(
-              dated(rule(name).apply(ctx([dateArg("d"), dateArg("e")])), whole),
-              { d, e }
-            )
+            evaluate(dated(rule(name).apply(ctx([dateArg("d"), dateArg("e")])), whole), { d, e })
           )
         )
       );
@@ -657,11 +591,7 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
               ...(method ? [obj({ roundingMethod: lit(method) })] : []),
             ];
             same(
-              dateFns[name](
-                d,
-                e,
-                method ? { roundingMethod: method } : undefined
-              ),
+              dateFns[name](d, e, method ? { roundingMethod: method } : undefined),
               evaluate(dated(rule(name).apply(ctx(args)), allowed), { d, e })
             );
           }
@@ -694,13 +624,8 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
       "2017-05-15T09:24:15+05:30",
       "2024-01-01T00:00-08:00",
     ])
-      same(
-        dateFns.parseISO(s),
-        evaluate(dated(rule("parseISO").apply(ctx([lit(s)])), []), {})
-      );
-    const fourDigitYears = date.filter(
-      (d) => d.getFullYear() >= 0 && d.getFullYear() <= 9999
-    );
+      same(dateFns.parseISO(s), evaluate(dated(rule("parseISO").apply(ctx([lit(s)])), []), {}));
+    const fourDigitYears = date.filter((d) => d.getFullYear() >= 0 && d.getFullYear() <= 9999);
     // formatRFC3339 and formatRFC7231 write years before 1000 unpadded (999): date-fns-years
     const since1000 = fourDigitYears.filter((d) => d.getFullYear() >= 1000);
     const formatted = [
@@ -710,12 +635,7 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
       ["formatISO", [obj({ representation: lit("date") })], []],
       ...(zoneHasOffsets
         ? [
-            [
-              "formatRFC3339",
-              [],
-              ["iso-format", "date-fns-years"],
-              sameOffsetString(since1000),
-            ],
+            ["formatRFC3339", [], ["iso-format", "date-fns-years"], sameOffsetString(since1000)],
             [
               "formatRFC3339",
               [obj({ fractionDigits: lit(3) })],
@@ -738,19 +658,13 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
               ...args.map((a) =>
                 a.value.kind === "object"
                   ? Object.fromEntries(
-                      Object.entries(a.value.props).map(([k, v]) => [
-                        k,
-                        v.value.value,
-                      ])
+                      Object.entries(a.value.props).map(([k, v]) => [k, v.value.value])
                     )
                   : a.value.value
               )
             ),
             evaluate(
-              dated(rule(name).apply(ctx([dateArg("d"), ...args])), [
-                "invalid-throws",
-                ...allowed,
-              ]),
+              dated(rule(name).apply(ctx([dateArg("d"), ...args])), ["invalid-throws", ...allowed]),
               { d }
             )
           )
@@ -777,20 +691,13 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
           same(
             dateFns.formatISO(d),
             evaluate(
-              dated(rule("formatISO").apply(ctx([dateArg("d")])), [
-                "invalid-throws",
-                "iso-format",
-              ]),
+              dated(rule("formatISO").apply(ctx([dateArg("d")])), ["invalid-throws", "iso-format"]),
               { d }
             )
           )
         )
       );
-    for (const pattern of [
-      "yyyy-MM-dd",
-      "yyyy-MM-dd'T'HH:mm:ss",
-      "yyyy-MM-dd HH:mm:ss",
-    ])
+    for (const pattern of ["yyyy-MM-dd", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm:ss"])
       fc.assert(
         fc.property(fourDigitYears, (d) =>
           same(
@@ -809,10 +716,7 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
   test("conversions and the next and previous weekdays", () => {
     fc.assert(
       fc.property(date, (d) =>
-        same(
-          dateFns.toDate(d),
-          evaluate(dated(rule("toDate").apply(ctx([dateArg("d")]))), { d })
-        )
+        same(dateFns.toDate(d), evaluate(dated(rule("toDate").apply(ctx([dateArg("d")]))), { d }))
       )
     );
     fc.assert(
@@ -855,10 +759,7 @@ describe("exact date-fns arithmetic agrees with date-fns", () => {
           fc.property(date, (d) =>
             same(
               dateFns[`${prefix}${day}`](d),
-              evaluate(
-                dated(rule(`${prefix}${day}`).apply(ctx([dateArg("d")]))),
-                { d }
-              )
+              evaluate(dated(rule(`${prefix}${day}`).apply(ctx([dateArg("d")]))), { d })
             )
           )
         );
@@ -881,18 +782,14 @@ describe("the shortcuts keep every value and every throw", () => {
       .map((ms) => ["parseISO", [lit(new Date(ms).toISOString())]]),
     fc.constant(["parseISO", [stringArg("s")]]),
     fc.constant(["fromUnixTime", [numberArg("n")]]),
-    fc
-      .integer({ min: -8.64e12, max: 8.64e12 })
-      .map((s) => ["fromUnixTime", [lit(s)]])
+    fc.integer({ min: -8.64e12, max: 8.64e12 }).map((s) => ["fromUnixTime", [lit(s)]])
   );
   const wrappers = ["toDate", "add", "addDays", "startOfDay"];
   const { tree } = fc.letrec((self) => ({
     tree: fc.oneof(
       { depthSize: "small", withCrossShrink: true },
       leaf,
-      fc
-        .tuple(fc.constantFrom(...wrappers), self("tree"))
-        .map(([name, x]) => ["wrap", name, x])
+      fc.tuple(fc.constantFrom(...wrappers), self("tree")).map(([name, x]) => ["wrap", name, x])
     ),
   }));
   const readers = [
@@ -912,9 +809,7 @@ describe("the shortcuts keep every value and every throw", () => {
   ];
   const root = fc.oneof(
     fc.tuple(fc.constantFrom(...readers), tree).map(([name, x]) => [name, [x]]),
-    fc
-      .tuple(fc.constantFrom(...pairs), tree, tree)
-      .map(([name, x, y]) => [name, [x, y]])
+    fc.tuple(fc.constantFrom(...pairs), tree, tree).map(([name, x, y]) => [name, [x, y]])
   );
 
   const merge = (outcome, inputs) =>
@@ -922,10 +817,7 @@ describe("the shortcuts keep every value and every throw", () => {
       ? {
           ...outcome,
           differences: [
-            ...new Set([
-              ...inputs.flatMap((a) => a.differences ?? []),
-              ...outcome.differences,
-            ]),
+            ...new Set([...inputs.flatMap((a) => a.differences ?? []), ...outcome.differences]),
           ],
         }
       : outcome;
@@ -933,10 +825,7 @@ describe("the shortcuts keep every value and every throw", () => {
   function arg(node) {
     if (!Array.isArray(node)) return node;
     if (node[0] === "lit") return node[1];
-    const o =
-      node[0] === "wrap"
-        ? call(node[1], [arg(node[2])])
-        : call(node[0], node[1]);
+    const o = node[0] === "wrap" ? call(node[1], [arg(node[2])]) : call(node[0], node[1]);
     return o.kind === "rewrite"
       ? {
           text: o.text,
@@ -948,14 +837,9 @@ describe("the shortcuts keep every value and every throw", () => {
       : null;
   }
   function call(name, inputs) {
-    if (inputs.some((a) => a === null))
-      return { kind: "none", reason: "an argument" };
+    if (inputs.some((a) => a === null)) return { kind: "none", reason: "an argument" };
     const args =
-      name === "add"
-        ? [...inputs, obj({})]
-        : name === "addDays"
-          ? [...inputs, lit(1)]
-          : inputs;
+      name === "add" ? [...inputs, obj({})] : name === "addDays" ? [...inputs, lit(1)] : inputs;
     return merge(rule(name).apply(ctx(args)), inputs);
   }
   const compose = ([name, nodes]) => call(name, nodes.map(arg));
@@ -986,10 +870,7 @@ describe("the shortcuts keep every value and every throw", () => {
       "Temporal.Instant.fromEpochMilliseconds(d.getTime()).epochMilliseconds"
     );
     expect(
-      compose([
-        "differenceInHours",
-        [dateArg("d"), ["parseISO", [stringArg("s")]]],
-      ]).text
+      compose(["differenceInHours", [dateArg("d"), ["parseISO", [stringArg("s")]]]]).text
     ).toBe(
       "Math.trunc((Temporal.Instant.fromEpochMilliseconds(d.getTime()).epochMilliseconds - Temporal.Instant.from(s).epochMilliseconds) / 3600000) || 0"
     );
@@ -1022,12 +903,8 @@ describe("the trailing options every function takes", () => {
     ])
       for (const options of [context, dynamic])
         expect(rule(name).apply(ctx([...args, options])).kind).toBe("none");
-    expect(
-      rule("startOfDay").apply(ctx([dateArg("d"), lit(undefined)])).kind
-    ).toBe("rewrite");
-    expect(
-      rule("addDays").apply(ctx([dateArg("d"), lit(1), lit(undefined)])).kind
-    ).toBe("rewrite");
+    expect(rule("startOfDay").apply(ctx([dateArg("d"), lit(undefined)])).kind).toBe("rewrite");
+    expect(rule("addDays").apply(ctx([dateArg("d"), lit(1), lit(undefined)])).kind).toBe("rewrite");
   });
 });
 
@@ -1035,34 +912,24 @@ describe("date-fns's documented differences", () => {
   test("date-fns-years: the fixed date formats pad years to four digits", () => {
     const d = new Date(0);
     d.setFullYear(10000, 0, 1);
-    const outcome = rule("format").apply(
-      ctx([dateArg("d"), lit("yyyy-MM-dd")])
-    );
+    const outcome = rule("format").apply(ctx([dateArg("d"), lit("yyyy-MM-dd")]));
     expect(outcome.differences).toContain("date-fns-years");
     expect(dateFns.format(d, "yyyy-MM-dd")).toBe("10000-01-01");
     expect(evaluate(outcome, { d })).toBe("+010000-01-01");
     const rfc = rule("formatRFC3339").apply(ctx([dateArg("d")]));
     expect(rfc.differences).toContain("date-fns-years");
     const early = new Date(999, 0, 1, 12);
-    expect(dateFns.formatRFC3339(early).startsWith("999-01-01T12:00:00")).toBe(
-      true
-    );
-    expect(evaluate(rfc, { d: early }).startsWith("0999-01-01T12:00:00")).toBe(
-      true
-    );
+    expect(dateFns.formatRFC3339(early).startsWith("999-01-01T12:00:00")).toBe(true);
+    expect(evaluate(rfc, { d: early }).startsWith("0999-01-01T12:00:00")).toBe(true);
   });
   test("date-fns-whole-units: a month's last day counts as a month, a skipped hour as a day", () => {
-    const months = rule("differenceInMonths").apply(
-      ctx([dateArg("d"), dateArg("e")])
-    );
+    const months = rule("differenceInMonths").apply(ctx([dateArg("d"), dateArg("e")]));
     expect(months.differences).toContain("date-fns-whole-units");
     const d = new Date(2026, 1, 28);
     const e = new Date(2025, 11, 31);
     expect(dateFns.differenceInMonths(d, e)).toBe(2);
     expect(evaluate(months, { d, e })).toBe(1);
-    const days = rule("differenceInDays").apply(
-      ctx([dateArg("d"), dateArg("e")])
-    );
+    const days = rule("differenceInDays").apply(ctx([dateArg("d"), dateArg("e")]));
     expect(days.differences).toContain("date-fns-whole-units");
     if (zone === "America/New_York") {
       // moved back 115 days, 02:30 lands in the hour skipped on 2026-03-08 and becomes 03:30
@@ -1073,22 +940,17 @@ describe("date-fns's documented differences", () => {
     }
   });
   test("date-fns-dst-steps: add goes through the months first, where 02:30 was skipped in 2026", () => {
-    const outcome = rule("add").apply(
-      ctx([dateArg("d"), obj({ months: lit(1), days: lit(1) })])
-    );
+    const outcome = rule("add").apply(ctx([dateArg("d"), obj({ months: lit(1), days: lit(1) })]));
     expect(outcome.differences).toContain("date-fns-dst-steps");
-    expect(
-      rule("add").apply(ctx([dateArg("d"), obj({ months: lit(1) })]))
-        .differences
-    ).toEqual(["invalid-throws"]);
+    expect(rule("add").apply(ctx([dateArg("d"), obj({ months: lit(1) })])).differences).toEqual([
+      "invalid-throws",
+    ]);
     if (zone === "America/New_York") {
       const d = new Date(2026, 1, 8, 2, 30);
       expect(dateFns.add(d, { months: 1, days: 1 }).getTime()).toBe(
         new Date(2026, 2, 9, 3, 30).getTime()
       );
-      expect(evaluate(outcome, { d }).getTime()).toBe(
-        new Date(2026, 2, 9, 2, 30).getTime()
-      );
+      expect(evaluate(outcome, { d }).getTime()).toBe(new Date(2026, 2, 9, 2, 30).getTime());
     }
   });
   test("date-fns-dst-steps: in Havana, the last day of a week keeps a skipped midnight's hour", () => {
@@ -1106,17 +968,10 @@ describe("date-fns's documented differences", () => {
     });
     expect(result.stderr).toBe("");
     // date-fns: Saturday 01:00 CDT; Temporal: Saturday 00:00 CDT
-    expect(JSON.parse(result.stdout)).toEqual([
-      Date.UTC(2057, 2, 17, 5),
-      Date.UTC(2057, 2, 17, 4),
-    ]);
+    expect(JSON.parse(result.stdout)).toEqual([Date.UTC(2057, 2, 17, 5), Date.UTC(2057, 2, 17, 4)]);
   });
   test("every date-fns difference has an example here", () => {
-    const reproduced = [
-      "date-fns-years",
-      "date-fns-whole-units",
-      "date-fns-dst-steps",
-    ];
+    const reproduced = ["date-fns-years", "date-fns-whole-units", "date-fns-dst-steps"];
     for (const id of differenceIds.filter((d) => d.startsWith("date-fns-")))
       expect(reproduced).toContain(id);
   });

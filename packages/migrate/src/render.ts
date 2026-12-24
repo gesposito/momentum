@@ -83,22 +83,13 @@ function childrenOf(node: Node): Node[] {
  * imports go too, with dayjs.extend(plugin) (@momentum-js/luxon/polyfill becomes
  * temporal-polyfill's global entry).
  */
-export function renderFile(
-  file: FileInfo,
-  uses: readonly Use[],
-  whole: boolean
-): string {
+export function renderFile(file: FileInfo, uses: readonly Use[], whole: boolean): string {
   const sf = file.sourceFile;
   const text = sf.text;
   const primary = new Map<Node, Use>();
   const wrappers = new Map<Node, Use[]>();
   for (const u of uses) {
-    if (
-      u.file !== file.path ||
-      u.kind === "implicit" ||
-      u.kind === "module" ||
-      u.kind === "escape"
-    )
+    if (u.file !== file.path || u.kind === "implicit" || u.kind === "module" || u.kind === "escape")
       continue;
     if (u.kind === "valueOf" || u.kind === "toString")
       wrappers.set(u.node, [...(wrappers.get(u.node) ?? []), u]);
@@ -109,26 +100,18 @@ export function renderFile(
     for (const i of file.imports)
       replaced.set(
         i.node,
-        i.module === "@momentum-js/luxon/polyfill"
-          ? 'import "temporal-polyfill/global";'
-          : ""
+        i.module === "@momentum-js/luxon/polyfill" ? 'import "temporal-polyfill/global";' : ""
       );
-  if (primary.size === 0 && wrappers.size === 0 && replaced.size === 0)
-    return text;
+  if (primary.size === 0 && wrappers.size === 0 && replaced.size === 0) return text;
 
   const marked = new Set<Node>();
   for (const n of [...primary.keys(), ...wrappers.keys(), ...replaced.keys()])
-    for (
-      let p: Node | undefined = n;
-      p !== undefined && !marked.has(p);
-      p = p.parent
-    )
+    for (let p: Node | undefined = n; p !== undefined && !marked.has(p); p = p.parent)
       marked.add(p);
   const precedence = new Map<Node, "member" | "expression">();
 
   const settle = (node: Node, o: Outcome, what: string): string => {
-    if (o.kind !== "rewrite")
-      throw new Error(`${what} cannot be rewritten: ${o.reason}`);
+    if (o.kind !== "rewrite") throw new Error(`${what} cannot be rewritten: ${o.reason}`);
     if (o.precedence === "expression" && !standsAlone(node)) {
       precedence.set(node, "member");
       return `(${o.text})`;
@@ -136,8 +119,7 @@ export function renderFile(
     precedence.set(node, o.precedence);
     return o.text;
   };
-  const paren = (node: Node, t: string) =>
-    precedence.get(node) === "expression" ? `(${t})` : t;
+  const paren = (node: Node, t: string) => (precedence.get(node) === "expression" ? `(${t})` : t);
 
   // each rewrite computed once: a rule reads its receiver's and arguments' outcomes as well
   const outcomes = new Map<Node, Outcome>();
@@ -176,8 +158,7 @@ export function renderFile(
       const currentShape = shape;
       const o = w.compute({
         text: (n) => (n === node ? current : render(n)),
-        operand: (n) =>
-          n === node ? paren(node, current) : renderer.operand(n),
+        operand: (n) => (n === node ? paren(node, current) : renderer.operand(n)),
         zonedOf,
         shapeOf: (n) => (n === node ? currentShape : shapeOf(n)),
       });
@@ -205,8 +186,7 @@ export function renderFile(
           if (text.startsWith("\r\n", cursor)) cursor += 2;
           else if (text[cursor] === "\n") cursor += 1;
           // no blank line left behind at the top of the file or doubled with the one before
-          if ((out === "" || out.endsWith("\n\n")) && text[cursor] === "\n")
-            cursor += 1;
+          if ((out === "" || out.endsWith("\n\n")) && text[cursor] === "\n") cursor += 1;
         }
         continue;
       }

@@ -20,8 +20,7 @@ export const differences = {
       "in America/New_York minus one day is 01:30-05:00 in momentum and 01:30-04:00 in Temporal.",
   },
   "repeated-midnight": {
-    summary:
-      "the start of a day whose midnight occurs twice is the earlier one",
+    summary: "the start of a day whose midnight occurs twice is the earlier one",
     detail:
       "In zones that fall back at midnight (America/Havana), momentum's startOf/endOf keep the " +
       "current offset and can pick the second midnight; Temporal's startOfDay picks the first.",
@@ -33,8 +32,7 @@ export const differences = {
       'from clamp it to April 30 (overflow: "constrain").',
   },
   "invalid-throws": {
-    summary:
-      "invalid input throws a RangeError instead of returning an invalid DateTime",
+    summary: "invalid input throws a RangeError instead of returning an invalid DateTime",
     detail:
       "momentum returns an invalid object (isValid false, getters null) for unparsable strings, " +
       "NaN, fractional milliseconds or unknown zones; Temporal throws. Code that checks isValid " +
@@ -58,8 +56,7 @@ export const differences = {
       "are identical.",
   },
   "iso-format": {
-    summary:
-      "ISO strings write UTC as +00:00 and round historical sub-minute offsets",
+    summary: "ISO strings write UTC as +00:00 and round historical sub-minute offsets",
     detail:
       'momentum\'s toISO writes "Z" for UTC and truncates local-mean-time offsets ("-08:59"); ' +
       'Temporal writes "+00:00" and rounds ("-09:00").',
@@ -71,8 +68,7 @@ export const differences = {
       "without an offset (as local time); Temporal.Instant.from needs a date, a time and an offset.",
   },
   "json-format": {
-    summary:
-      "JSON.stringify writes Temporal's string, with the time zone annotation",
+    summary: "JSON.stringify writes Temporal's string, with the time zone annotation",
     detail:
       'A DateTime serializes as "2017-05-15T09:24:15.123-04:00"; a ZonedDateTime as ' +
       '"2017-05-15T09:24:15.123-04:00[America/New_York]", and digits after the second only when needed.',
@@ -83,8 +79,7 @@ export const differences = {
       "Logged values print as Temporal objects instead of momentum's DateTime { ts, zone, loc }.",
   },
   "julian-dates": {
-    summary:
-      "on V8 before 14.8, dates before 15 October 1582 are formatted in the Julian calendar",
+    summary: "on V8 before 14.8, dates before 15 October 1582 are formatted in the Julian calendar",
     detail:
       "Node 26 (V8 14.6) and Chrome before 148 format Temporal objects with ICU's hybrid " +
       "calendar, so 1500-03-31 prints as March 21, 1500, while momentum (through Date), V8 " +
@@ -103,15 +98,13 @@ export const differences = {
       "momentum writes the sign of each component; Temporal writes one sign for the duration.",
   },
   "duration-calendar-units": {
-    summary:
-      "durations with years, months or weeks need a reference date to be totalled",
+    summary: "durations with years, months or weeks need a reference date to be totalled",
     detail:
       "momentum converts with fixed factors (a month is 30 days); Temporal's total throws without " +
       "relativeTo when a duration has years, months or weeks.",
   },
   "dayjs-zones": {
-    summary:
-      "Day.js values in a time zone keep a fixed UTC offset through arithmetic",
+    summary: "Day.js values in a time zone keep a fixed UTC offset through arithmetic",
     detail:
       "With the timezone plugin, dayjs.tz(...) and .tz(zone) give a value with the zone's offset at " +
       "that instant, and add, subtract and the setters keep it while computing in the system zone, " +
@@ -130,16 +123,14 @@ export const differences = {
       "the conversion fails. Temporal converts exactly.",
   },
   "dayjs-tz-parse": {
-    summary:
-      "dayjs.tz reads a repeated wall-clock time by the zone's current offset",
+    summary: "dayjs.tz reads a repeated wall-clock time by the zone's current offset",
     detail:
       "dayjs.tz('2026-11-01 01:30', 'America/New_York') is 01:30 EDT when the code runs in summer " +
       "and 01:30 EST in winter; Temporal always takes the earlier instant. Skipped times move forward " +
       "in both.",
   },
   "dayjs-dst-steps": {
-    summary:
-      "around DST changes, Day.js's month and year arithmetic can move the time by an hour",
+    summary: "around DST changes, Day.js's month and year arithmetic can move the time by an hour",
     detail:
       "Day.js changes the month or year through the first of the month, so a time skipped on that " +
       "day stays shifted (1989-03-10 02:47 plus 13 months is 03:47 in New York, not 02:47), and it " +

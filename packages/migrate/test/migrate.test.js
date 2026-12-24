@@ -38,9 +38,7 @@ function copy(name, { tsconfig = true } = {}) {
           noEmit: true,
           skipLibCheck: true,
           paths: {
-            "@momentum-js/luxon": [
-              join(repo, "packages/luxon/src/momentum.ts"),
-            ],
+            "@momentum-js/luxon": [join(repo, "packages/luxon/src/momentum.ts")],
             dayjs: [join(repo, "node_modules/dayjs")],
             "dayjs/*": [join(repo, "node_modules/dayjs/*")],
             "date-fns": [join(repo, "node_modules/date-fns")],
@@ -68,14 +66,8 @@ function copy(name, { tsconfig = true } = {}) {
       `export * from ${JSON.stringify(join(repo, "packages/luxon/src/momentum.ts"))};\n`
     );
     // and Day.js and date-fns, as installed
-    symlinkSync(
-      join(repo, "node_modules/dayjs"),
-      join(dir, "node_modules/dayjs")
-    );
-    symlinkSync(
-      join(repo, "node_modules/date-fns"),
-      join(dir, "node_modules/date-fns")
-    );
+    symlinkSync(join(repo, "node_modules/dayjs"), join(dir, "node_modules/dayjs"));
+    symlinkSync(join(repo, "node_modules/date-fns"), join(dir, "node_modules/date-fns"));
   }
   return dir;
 }
@@ -86,16 +78,14 @@ const run = (command, args, cwd = repo) =>
     encoding: "utf8",
     env: { ...process.env, TZ: "America/New_York" },
   });
-const cli = (...args) =>
-  run("bun", [join(repo, "packages/migrate/src/cli.ts"), ...args]);
+const cli = (...args) => run("bun", [join(repo, "packages/migrate/src/cli.ts"), ...args]);
 const report = (dir, ...args) => {
   const result = cli("check", dir, "--json", ...args);
   return { status: result.status, ...JSON.parse(result.stdout) };
 };
 // Bun's type check of a project; --no-script, since from the repository root a
 // plain `bun check` runs the package.json script of that name when there is one
-const typecheck = (dir) =>
-  run("bun", ["check", "--no-script", "-p", dir, "--no-pretty"]);
+const typecheck = (dir) => run("bun", ["check", "--no-script", "-p", dir, "--no-pretty"]);
 /** The values a fixture module exports, computed by Bun with momentum or with Temporal. */
 const exportsOf = (dir, file) =>
   JSON.parse(
@@ -108,8 +98,7 @@ const exportsOf = (dir, file) =>
       dir
     ).stdout
   );
-const expected = (name, file) =>
-  readFileSync(join(fixtures, name, "expected", file), "utf8");
+const expected = (name, file) => readFileSync(join(fixtures, name, "expected", file), "utf8");
 
 describe("a project that cannot switch completely", () => {
   test(
@@ -131,12 +120,8 @@ describe("a project that cannot switch completely", () => {
           "repeated-wall-time": 1,
           "json-format": 1,
         });
-        const leftOff = r.uses.filter(
-          (u) => u.replacement === null && u.reason
-        );
-        expect(leftOff.map((u) => [u.subject, u.line])).toEqual([
-          ["DateTime#toFormat", 17],
-        ]);
+        const leftOff = r.uses.filter((u) => u.replacement === null && u.reason);
+        expect(leftOff.map((u) => [u.subject, u.line])).toEqual([["DateTime#toFormat", 17]]);
         // the object with its own plus() and year is not momentum's
         expect(r.uses.some((u) => u.line >= 23)).toBe(false);
       } finally {
@@ -153,9 +138,7 @@ describe("a project that cannot switch completely", () => {
       try {
         const before = exportsOf(dir, "src/app.ts");
         expect(cli("apply", dir).status).toBe(1);
-        expect(readFileSync(join(dir, "src/app.ts"), "utf8")).toBe(
-          expected("partial", "app.ts")
-        );
+        expect(readFileSync(join(dir, "src/app.ts"), "utf8")).toBe(expected("partial", "app.ts"));
         const after = exportsOf(dir, "src/app.ts");
         delete before.today;
         delete after.today;
@@ -183,9 +166,7 @@ describe("local constants in a project that cannot switch completely", () => {
         expect(result.status).toBe(1);
         expect(result.stdout).toContain("20 rewrites in 2 files");
         for (const file of ["app.ts", "calendar.ts"])
-          expect(readFileSync(join(dir, "src", file), "utf8")).toBe(
-            expected("locals", file)
-          );
+          expect(readFileSync(join(dir, "src", file), "utf8")).toBe(expected("locals", file));
         expect(typecheck(dir).status).toBe(0);
         expect(values()).toEqual(before);
       } finally {
@@ -197,8 +178,7 @@ describe("local constants in a project that cannot switch completely", () => {
 });
 
 describe("a project that can switch completely", () => {
-  const accept =
-    "--accept=repeated-wall-time,iso-format,duration-calendar-units";
+  const accept = "--accept=repeated-wall-time,iso-format,duration-calendar-units";
 
   test(
     "check says which differences stand in the way",
@@ -232,9 +212,7 @@ describe("a project that can switch completely", () => {
         expect(result.stderr).toBe("");
         expect(result.status).toBe(0);
         for (const file of readdirSync(join(fixtures, "complete/expected")))
-          expect(readFileSync(join(dir, "src", file), "utf8")).toBe(
-            expected("complete", file)
-          );
+          expect(readFileSync(join(dir, "src", file), "utf8")).toBe(expected("complete", file));
         expect(typecheck(dir).status).toBe(0);
         expect(exportsOf(dir, "src/app.ts")).toEqual(before);
       } finally {
@@ -301,9 +279,7 @@ describe("a Day.js project", () => {
         const result = cli("apply", dir);
         expect(result.stderr).toBe("");
         expect(result.status).toBe(0);
-        expect(readFileSync(join(dir, "src/app.ts"), "utf8")).toBe(
-          expected("dayjs", "app.ts")
-        );
+        expect(readFileSync(join(dir, "src/app.ts"), "utf8")).toBe(expected("dayjs", "app.ts"));
         expect(typecheck(dir).status).toBe(0);
         expect(exportsOf(dir, "src/app.ts")).toEqual(before);
       } finally {
@@ -355,9 +331,7 @@ describe("a date-fns project", () => {
         const result = cli("apply", dir, accept);
         expect(result.stderr).toBe("");
         expect(result.status).toBe(0);
-        expect(readFileSync(join(dir, "src/app.ts"), "utf8")).toBe(
-          expected("date-fns", "app.ts")
-        );
+        expect(readFileSync(join(dir, "src/app.ts"), "utf8")).toBe(expected("date-fns", "app.ts"));
         expect(typecheck(dir).status).toBe(0);
         expect(exportsOf(dir, "src/app.ts")).toEqual(before);
       } finally {
@@ -384,9 +358,9 @@ test(
       });
       expect(r.uses.filter((u) => u.subject === "dayjs()")).toHaveLength(2);
       // the duration plugin's Duration is Day.js's, not momentum's
-      expect(
-        r.uses.filter((u) => u.replacement === null).map((u) => u.subject)
-      ).toEqual(["Dayjs.duration"]);
+      expect(r.uses.filter((u) => u.replacement === null).map((u) => u.subject)).toEqual([
+        "Dayjs.duration",
+      ]);
       expect(r.uses.some((u) => u.subject.startsWith("Duration"))).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -399,20 +373,13 @@ describe("the published command, @momentum-js/migrate", () => {
   test(
     "built for Node, it reports what the source does, with native Temporal and with the polyfill",
     () => {
-      expect(
-        run("bun", [join(repo, "packages/migrate/scripts/build.ts")]).status
-      ).toBe(0);
-      const node =
-        process.versions.bun === undefined ? process.execPath : "node";
+      expect(run("bun", [join(repo, "packages/migrate/scripts/build.ts")]).status).toBe(0);
+      const node = process.versions.bun === undefined ? process.execPath : "node";
       const bin = join(repo, "packages/migrate/build/cli.js");
       // --no-harmony-temporal removes Node's Temporal, so the command loads temporal-polyfill
-      expect(
-        run(node, [
-          "--no-harmony-temporal",
-          "-p",
-          "typeof Temporal",
-        ]).stdout.trim()
-      ).toBe("undefined");
+      expect(run(node, ["--no-harmony-temporal", "-p", "typeof Temporal"]).stdout.trim()).toBe(
+        "undefined"
+      );
       const dir = copy("partial");
       try {
         const source = cli("check", dir, "--json");
@@ -431,10 +398,7 @@ describe("the published command, @momentum-js/migrate", () => {
   );
 
   test("is versioned in lockstep with the library", () => {
-    const version = (path) =>
-      JSON.parse(readFileSync(join(repo, path), "utf8")).version;
-    expect(version("packages/migrate/package.json")).toBe(
-      version("packages/luxon/package.json")
-    );
+    const version = (path) => JSON.parse(readFileSync(join(repo, path), "utf8")).version;
+    expect(version("packages/migrate/package.json")).toBe(version("packages/luxon/package.json"));
   });
 });

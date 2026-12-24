@@ -8,20 +8,13 @@ import { differences, type DifferenceId } from "./differences.js";
 const where = (analysis: Analysis, u: Use) =>
   `${relative(analysis.root, u.file)}:${u.line}:${u.column}`;
 
-function group<T>(
-  items: readonly T[],
-  keyOf: (item: T) => string
-): Map<string, T[]> {
+function group<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();
   for (const item of items) {
     const key = keyOf(item);
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
-  return new Map(
-    [...groups].sort(
-      (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])
-    )
-  );
+  return new Map([...groups].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])));
 }
 
 export function textReport(
@@ -37,10 +30,7 @@ export function textReport(
     `  ${analysis.files.length} files analysed, ${analysis.uses.length} uses of momentum, Luxon, Day.js or date-fns in ${filesUsing} of them${analysis.inferred ? " (no tsconfig.json: types inferred)" : ""}`
   );
   if (analysis.uses.length === 0) {
-    lines.push(
-      "",
-      "momentum, Luxon, Day.js and date-fns are not used: nothing to migrate."
-    );
+    lines.push("", "momentum, Luxon, Day.js and date-fns are not used: nothing to migrate.");
     return lines.join("\n");
   }
   lines.push("");
@@ -59,36 +49,28 @@ export function textReport(
     lines.push(
       `  ${v.pending.length} rewrites with documented differences, applied only with --accept:`
     );
-    for (const [id, count] of [...v.blockingDifferences].sort(
-      (a, b) => b[1] - a[1]
-    )) {
+    for (const [id, count] of [...v.blockingDifferences].sort((a, b) => b[1] - a[1])) {
       lines.push(`    ${id} (${count}): ${differences[id].summary}`);
       if (verbose) {
         for (const u of v.pending.filter(
-          (p) =>
-            p.outcome.kind === "rewrite" && p.outcome.differences.includes(id)
+          (p) => p.outcome.kind === "rewrite" && p.outcome.differences.includes(id)
         ))
           lines.push(`      ${where(analysis, u)}  ${u.snippet}`);
       }
     }
   }
   if (v.leftOff.length > 0) {
-    lines.push(
-      `  ${v.leftOff.length} uses with no native replacement (left off):`
-    );
+    lines.push(`  ${v.leftOff.length} uses with no native replacement (left off):`);
     for (const [key, items] of group(
       v.leftOff,
-      (u) =>
-        `${u.subject}\u0000${u.outcome.kind === "none" ? u.outcome.reason : ""}`
+      (u) => `${u.subject}\u0000${u.outcome.kind === "none" ? u.outcome.reason : ""}`
     )) {
       const [subject, reason] = key.split("\u0000");
       lines.push(`    ${subject} (${items.length}): ${reason}`);
       for (const u of verbose ? items : items.slice(0, 3))
         lines.push(`      ${where(analysis, u)}  ${u.snippet}`);
       if (!verbose && items.length > 3)
-        lines.push(
-          `      ... and ${items.length - 3} more (--verbose lists them all)`
-        );
+        lines.push(`      ... and ${items.length - 3} more (--verbose lists them all)`);
     }
   }
   if (!v.fullSwitch && v.leftOff.length === 0)
@@ -99,11 +81,7 @@ export function textReport(
   return lines.join("\n");
 }
 
-export function jsonReport(
-  analysis: Analysis,
-  v: Verdict,
-  accepted: ReadonlySet<DifferenceId>
-) {
+export function jsonReport(analysis: Analysis, v: Verdict, accepted: ReadonlySet<DifferenceId>) {
   return {
     root: analysis.root,
     files: analysis.files.length,

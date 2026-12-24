@@ -6,15 +6,7 @@ import type Locale from "./impl/locale.js";
 // UNITS
 
 export type DateTimeUnit =
-  | "year"
-  | "quarter"
-  | "month"
-  | "week"
-  | "day"
-  | "hour"
-  | "minute"
-  | "second"
-  | "millisecond";
+  "year" | "quarter" | "month" | "week" | "day" | "hour" | "minute" | "second" | "millisecond";
 export type DateTimeUnitPlural = `${DateTimeUnit}s`;
 
 export type DurationUnit =
@@ -28,34 +20,16 @@ export type DurationUnit =
   | "seconds"
   | "milliseconds";
 export type DurationUnitSingular =
-  | "year"
-  | "quarter"
-  | "month"
-  | "week"
-  | "day"
-  | "hour"
-  | "minute"
-  | "second"
-  | "millisecond";
+  "year" | "quarter" | "month" | "week" | "day" | "hour" | "minute" | "second" | "millisecond";
 export type DurationUnits = DurationUnit | DurationUnitSingular;
 
 export type ToRelativeUnit =
-  | "years"
-  | "quarters"
-  | "months"
-  | "weeks"
-  | "days"
-  | "hours"
-  | "minutes"
-  | "seconds";
-export type ToRelativeCalendarUnit =
-  "years" | "quarters" | "months" | "weeks" | "days";
+  "years" | "quarters" | "months" | "weeks" | "days" | "hours" | "minutes" | "seconds";
+export type ToRelativeCalendarUnit = "years" | "quarters" | "months" | "weeks" | "days";
 
 export type ConversionAccuracy = "casual" | "longterm";
 /** `matrix[largerUnit][smallerUnit]` is how many of the smaller unit make one of the larger unit */
-export type ConversionMatrix = Partial<
-  Record<DurationUnit, Partial<Record<DurationUnit, number>>>
->;
+export type ConversionMatrix = Partial<Record<DurationUnit, Partial<Record<DurationUnit, number>>>>;
 
 // ZONES
 
